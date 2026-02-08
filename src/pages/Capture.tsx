@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import ReceiptCapture from "@/components/ReceiptCapture";
 import ExpenseForm, { type ExpenseFormData } from "@/components/ExpenseForm";
 import { useExpenses } from "@/hooks/useExpenses";
+import { supabase } from "@/integrations/supabase/client";
 
 const Capture = () => {
   const navigate = useNavigate();
@@ -13,24 +14,71 @@ const Capture = () => {
   const [ocrData, setOcrData] = useState<Partial<ExpenseFormData>>({});
   const [showForm, setShowForm] = useState(false);
 
+  const fileToBase64 = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+    });
+  };
+
   const handleImageCaptured = async (file: File) => {
     setReceiptFile(file);
     setIsProcessingOCR(true);
 
-    // Simulate OCR processing (will be replaced with Google Cloud Vision)
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    try {
+      // Convert file to base64
+      const base64Data = await fileToBase64(file);
 
-    // Mock OCR result
-    const mockOcrResult: Partial<ExpenseFormData> = {
-      vendor: "Sample Vendor",
-      amount: "45.99",
-      date: new Date().toISOString().split("T")[0],
-    };
+      // Call the OCR edge function
+      const { data, error } = await supabase.functions.invoke("process-receipt", {
+        body: {
+          fileData: base64Data,
+          mimeType: file.type,
+        },
+      });
 
-    setOcrData(mockOcrResult);
-    setIsProcessingOCR(false);
-    setShowForm(true);
-    toast.success("Receipt scanned successfully!");
+      if (error) {
+        console.error("OCR error:", error);
+        throw new Error(error.message || "Failed to process receipt");
+      }
+
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      // Set the extracted data
+      const ocrResult: Partial<ExpenseFormData> = {
+        vendor: data.vendor || "",
+        amount: data.amount || "",
+        date: data.date || new Date().toISOString().split("T")[0],
+        category: data.category || "",
+      };
+
+      setOcrData(ocrResult);
+      setShowForm(true);
+      toast.success("Receipt scanned successfully!");
+    } catch (error) {
+      console.error("Error processing receipt:", error);
+      const message = error instanceof Error ? error.message : "Failed to scan receipt";
+      
+      if (message.includes("Rate limit")) {
+        toast.error("Please try again in a moment");
+      } else if (message.includes("credits")) {
+        toast.error("AI service unavailable. Please try again later.");
+      } else {
+        toast.error(message);
+      }
+      
+      // Show form with empty data so user can enter manually
+      setOcrData({
+        date: new Date().toISOString().split("T")[0],
+      });
+      setShowForm(true);
+    } finally {
+      setIsProcessingOCR(false);
+    }
   };
 
   const handleSubmit = async (data: ExpenseFormData) => {

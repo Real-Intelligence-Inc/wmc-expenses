@@ -1,1 +1,4 @@
 project_id = "jafdyatjaurwuihrybcu"
+
+[functions.process-receipt]
+verify_jwt = false
