@@ -44,7 +44,7 @@ const Capture = () => {
       <div className="space-y-1">
         <h1 className="text-2xl font-display font-bold text-foreground">Capture Receipt</h1>
         <p className="text-sm text-muted-foreground">
-          Take a photo or upload a receipt image
+          Take a photo or upload an image/PDF
         </p>
       </div>
 
