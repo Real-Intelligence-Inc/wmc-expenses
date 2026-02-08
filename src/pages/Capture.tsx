@@ -4,12 +4,15 @@ import { toast } from "sonner";
 import ReceiptCapture from "@/components/ReceiptCapture";
 import ExpenseForm, { type ExpenseFormData } from "@/components/ExpenseForm";
 import { useExpenses } from "@/hooks/useExpenses";
+import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
 const Capture = () => {
   const navigate = useNavigate();
   const { addExpense, isSubmitting } = useExpenses();
+  const { user } = useAuth();
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
   const [ocrData, setOcrData] = useState<Partial<ExpenseFormData>>({});
   const [showForm, setShowForm] = useState(false);
@@ -30,6 +33,7 @@ const Capture = () => {
     try {
       // Convert file to base64
       const base64Data = await fileToBase64(file);
+      setReceiptBase64(base64Data);
 
       // Call the OCR edge function
       const { data, error } = await supabase.functions.invoke("process-receipt", {
@@ -82,9 +86,25 @@ const Capture = () => {
   };
 
   const handleSubmit = async (data: ExpenseFormData) => {
-    await addExpense(data);
-    toast.success("Expense submitted for approval!");
-    navigate("/");
+    if (!user?.contactId) {
+      toast.error("Unable to submit: User contact ID not found. Please re-login.");
+      return;
+    }
+
+    try {
+      await addExpense({
+        formData: data,
+        contactId: user.contactId,
+        receiptFileData: receiptBase64 || undefined,
+        receiptFileName: receiptFile?.name,
+      });
+      toast.success("Expense submitted for approval!");
+      navigate("/");
+    } catch (error) {
+      console.error("Error submitting expense:", error);
+      const message = error instanceof Error ? error.message : "Failed to submit expense";
+      toast.error(message);
+    }
   };
 
   return (

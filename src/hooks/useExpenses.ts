@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import type { Expense } from "@/components/ExpenseCard";
 import type { ExpenseFormData } from "@/components/ExpenseForm";
+import { supabase } from "@/integrations/supabase/client";
 
 // Mock data for demo purposes
 const mockExpenses: Expense[] = [
@@ -38,28 +39,60 @@ const mockExpenses: Expense[] = [
   },
 ];
 
+interface AddExpenseParams {
+  formData: ExpenseFormData;
+  contactId: string;
+  receiptFileData?: string;
+  receiptFileName?: string;
+}
+
 export function useExpenses() {
   const [expenses, setExpenses] = useState<Expense[]>(mockExpenses);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const addExpense = useCallback(async (data: ExpenseFormData) => {
+  const addExpense = useCallback(async (params: AddExpenseParams) => {
     setIsSubmitting(true);
-    // Simulate API call to Salesforce
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    
+    try {
+      // Call the submit-expense edge function
+      const { data, error } = await supabase.functions.invoke("submit-expense", {
+        body: {
+          contactId: params.contactId,
+          amount: params.formData.amount,
+          vendor: params.formData.vendor,
+          category: params.formData.category,
+          description: params.formData.description,
+          date: params.formData.date,
+          receiptFileData: params.receiptFileData,
+          receiptFileName: params.receiptFileName,
+        },
+      });
 
-    const newExpense: Expense = {
-      id: Date.now().toString(),
-      vendor: data.vendor,
-      amount: parseFloat(data.amount).toFixed(2),
-      date: data.date,
-      category: data.category,
-      status: "pending",
-      description: data.description,
-    };
+      if (error) {
+        console.error("Edge function error:", error);
+        throw new Error(error.message || "Failed to submit expense");
+      }
 
-    setExpenses((prev) => [newExpense, ...prev]);
-    setIsSubmitting(false);
-    return newExpense;
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      // Add to local state for UI update
+      const newExpense: Expense = {
+        id: Date.now().toString(),
+        vendor: params.formData.vendor,
+        amount: parseFloat(params.formData.amount).toFixed(2),
+        date: params.formData.date,
+        category: params.formData.category,
+        status: "pending",
+        description: params.formData.description,
+      };
+
+      setExpenses((prev) => [newExpense, ...prev]);
+      return newExpense;
+    } finally {
+      setIsSubmitting(false);
+    }
   }, []);
 
   const totalPending = expenses
