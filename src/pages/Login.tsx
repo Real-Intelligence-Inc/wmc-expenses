@@ -11,7 +11,7 @@ import { z } from "zod";
 
 const authSchema = z.object({
   email: z.string().trim().email("Please enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  password: z.string().min(1, "Please enter your password"),
 });
 
 const Login = () => {
@@ -19,8 +19,7 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(false);
-  const { login, signUp } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -35,19 +34,13 @@ const Login = () => {
 
     setIsLoading(true);
     
-    const result = isSignUp 
-      ? await signUp(email, password)
-      : await login(email, password);
+    const result = await login(email, password);
     
     setIsLoading(false);
     
     if (result.success) {
-      if (isSignUp) {
-        toast.success("Account created! Check your email to verify.");
-      } else {
-        toast.success("Welcome back!");
-        navigate("/", { replace: true });
-      }
+      toast.success("Welcome back!");
+      navigate("/", { replace: true });
     } else {
       toast.error(result.error || "Authentication failed");
     }
@@ -65,7 +58,7 @@ const Login = () => {
         WMC EXPENSES
       </h1>
       <p className="text-muted-foreground mb-8 text-lg">
-        {isSignUp ? "Create your account" : "Sign in with your WMC member email"}
+        Sign in with your WMC member email
       </p>
 
       {/* Login Form */}
@@ -100,7 +93,7 @@ const Login = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoading}
-                autoComplete={isSignUp ? "new-password" : "current-password"}
+                autoComplete="current-password"
                 className="bg-card border-border h-12 text-lg pr-12"
               />
               <button
@@ -121,27 +114,13 @@ const Login = () => {
             {isLoading ? (
               <>
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                {isSignUp ? "Creating Account..." : "Signing In..."}
+                Signing In...
               </>
             ) : (
-              isSignUp ? "Create Account" : "Sign In"
+              "Sign In"
             )}
           </Button>
         </form>
-
-        {/* Toggle Sign Up / Sign In */}
-        <div className="mt-6 text-center">
-          <p className="text-muted-foreground">
-            {isSignUp ? "Already have an account?" : "Don't have an account?"}
-            <button
-              type="button"
-              onClick={() => setIsSignUp(!isSignUp)}
-              className="ml-2 text-primary hover:underline font-semibold"
-            >
-              {isSignUp ? "Sign In" : "Sign Up"}
-            </button>
-          </p>
-        </div>
       </div>
     </div>
   );
