@@ -1,15 +1,19 @@
-import { useState } from "react";
-import { ExternalLink, FolderOpen, Globe } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { ExternalLink, FolderOpen, Globe, User, LogOut } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 
 const SettingsPage = () => {
   const [driveFolder, setDriveFolder] = useState("");
   const [sfEndpoint, setSfEndpoint] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
   const handleSave = () => {
     localStorage.setItem("expenseApp_driveFolder", driveFolder);
@@ -18,16 +22,52 @@ const SettingsPage = () => {
     toast.success("Settings saved");
   };
 
+  const handleLogout = () => {
+    logout();
+    toast.success("Signed out successfully");
+    navigate("/login", { replace: true });
+  };
+
   // Load on mount
-  useState(() => {
+  useEffect(() => {
     setDriveFolder(localStorage.getItem("expenseApp_driveFolder") || "");
     setSfEndpoint(localStorage.getItem("expenseApp_sfEndpoint") || "");
     setApiKey(localStorage.getItem("expenseApp_apiKey") || "");
-  });
+  }, []);
 
   return (
     <div className="px-4 pt-6 pb-4 max-w-lg mx-auto space-y-4">
       <h1 className="text-2xl font-display font-bold text-foreground">Settings</h1>
+
+      {/* User Info Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <User className="h-5 w-5 text-primary" />
+            Account
+          </CardTitle>
+          <CardDescription>Currently signed in as</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              {user?.name && (
+                <p className="font-medium text-foreground">{user.name}</p>
+              )}
+              <p className="text-sm text-muted-foreground">{user?.email}</p>
+            </div>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={handleLogout}
+              className="text-destructive hover:text-destructive"
+            >
+              <LogOut className="h-4 w-4 mr-1" />
+              Sign Out
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
