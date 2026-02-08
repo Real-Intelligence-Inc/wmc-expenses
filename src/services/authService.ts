@@ -18,14 +18,19 @@ export interface AuthResult {
   error?: string;
 }
 
-function parseXMLMember(xmlString: string): MemberData | null {
+interface XMLMemberResult {
+  member: MemberData | null;
+  password: string | null;
+}
+
+function parseXMLMember(xmlString: string): XMLMemberResult {
   try {
     const parser = new DOMParser();
     const xmlDoc = parser.parseFromString(xmlString, "text/xml");
     
     const memberElement = xmlDoc.querySelector("member");
     if (!memberElement) {
-      return null;
+      return { member: null, password: null };
     }
 
     const getText = (tag: string): string => {
@@ -38,28 +43,32 @@ function parseXMLMember(xmlString: string): MemberData | null {
     const name = getText("name");
     const firstName = getText("firstname");
     const lastName = getText("lastname");
+    const password = getText("ripassword");
 
     if (!id || !email) {
-      return null;
+      return { member: null, password: null };
     }
 
     return {
-      contactId: id,
-      email: email.toLowerCase(),
-      name,
-      firstName,
-      lastName,
-      phone: getText("phone") || getText("mobile"),
-      jobTitle: getText("jobtitle"),
-      membership: getText("membership"),
+      member: {
+        contactId: id,
+        email: email.toLowerCase(),
+        name,
+        firstName,
+        lastName,
+        phone: getText("phone") || getText("mobile"),
+        jobTitle: getText("jobtitle"),
+        membership: getText("membership"),
+      },
+      password,
     };
   } catch (error) {
     console.error("XML parsing error:", error);
-    return null;
+    return { member: null, password: null };
   }
 }
 
-export async function validateMemberEmail(email: string): Promise<AuthResult> {
+export async function validateMemberLogin(email: string, password: string): Promise<AuthResult> {
   try {
     const params = new URLSearchParams({
       orgId: ORG_ID,
@@ -84,24 +93,32 @@ export async function validateMemberEmail(email: string): Promise<AuthResult> {
     const text = await response.text();
     
     // Parse XML response
-    const member = parseXMLMember(text);
+    const { member, password: storedPassword } = parseXMLMember(text);
     
-    if (member) {
+    if (!member) {
       return {
-        success: true,
-        member,
+        success: false,
+        error: "Email not found. Please use a valid WMC member email.",
+      };
+    }
+
+    // Validate password
+    if (!storedPassword || password !== storedPassword) {
+      return {
+        success: false,
+        error: "Invalid password. Please try again.",
       };
     }
 
     return {
-      success: false,
-      error: "Email not found. Please use a valid WMC member email.",
+      success: true,
+      member,
     };
   } catch (error) {
     console.error("Auth validation error:", error);
     return {
       success: false,
-      error: "Unable to verify email. Please try again.",
+      error: "Unable to verify credentials. Please try again.",
     };
   }
 }
