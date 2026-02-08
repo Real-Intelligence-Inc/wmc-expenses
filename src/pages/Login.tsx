@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Mail, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import wmcLogo from "@/assets/wmc-logo.png";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -37,50 +37,55 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-background">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center space-y-2">
-          <div className="mx-auto w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-2">
-            <Mail className="w-8 h-8 text-primary" />
-          </div>
-          <CardTitle className="text-2xl font-display font-bold">WMC Expenses</CardTitle>
-          <CardDescription>
-            Sign in with your WMC member email
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email Address</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@worldmotoclash.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isLoading}
-                autoComplete="email"
-                autoFocus
-              />
-            </div>
-            <Button 
-              type="submit" 
-              className="w-full" 
-              size="lg"
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 bg-background">
+      {/* Logo */}
+      <div className="mb-8">
+        <img src={wmcLogo} alt="World Moto Clash" className="h-24 w-auto" />
+      </div>
+
+      {/* Title */}
+      <h1 className="text-3xl font-bold text-foreground mb-2 tracking-wide">
+        WMC EXPENSES
+      </h1>
+      <p className="text-muted-foreground mb-8 text-lg">
+        Sign in with your WMC member email
+      </p>
+
+      {/* Login Form */}
+      <div className="w-full max-w-sm">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="email" className="text-sm font-semibold uppercase tracking-wide">
+              Email Address
+            </Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="you@worldmotoclash.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               disabled={isLoading}
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Verifying...
-                </>
-              ) : (
-                "Sign In"
-              )}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              autoComplete="email"
+              autoFocus
+              className="bg-card border-border h-12 text-lg"
+            />
+          </div>
+          <Button 
+            type="submit" 
+            className="w-full h-12 text-lg font-bold uppercase tracking-wide" 
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                Verifying...
+              </>
+            ) : (
+              "Sign In"
+            )}
+          </Button>
+        </form>
+      </div>
     </div>
   );
 };

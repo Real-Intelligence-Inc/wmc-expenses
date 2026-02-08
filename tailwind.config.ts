@@ -14,8 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ["DM Sans", "sans-serif"],
-        display: ["Space Grotesk", "sans-serif"],
+        sans: ["Barlow Condensed", "sans-serif"],
+        display: ["Barlow Condensed", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",
