@@ -1,64 +1,87 @@
 
 
-## Fix and Implement Two-Step Expense Submission
+## Fetch Real Expense Reports and Line Items from Salesforce
 
-### Problem
-The current `submit-expense` edge function creates only the parent `Expense_Report__c` record, and it's failing with `ERROR creating the record!` from the Salesforce w2x endpoint. Additionally, it doesn't create the child expense line item (`MPM4_BASE__Milestone1_Expense__c`).
+### Overview
+Replace mock data with live data from two Salesforce API endpoints. The app will display **Expense Reports** (parent records) as the primary view, each expandable to show its child **Line Items**.
 
-### What Changes
+### Data Model
 
-**File: `supabase/functions/submit-expense/index.ts`** -- Full rewrite of the submission logic:
+**Parent -- Expense Report** (`expensereport` XML):
+| XML Field | App Field | Notes |
+|-----------|-----------|-------|
+| `id` | `id` | Salesforce record ID |
+| `name` | `name` | e.g. "ER-00013" |
+| `approval_status` | `status` | Map to pending/approved/rejected/reimbursed |
+| `total_expense` | `amount` | Total for the report |
+| `description` | `description` | Report-level description |
+| `created_date` | `date` | When it was created |
+| `reimbursement_method` | `reimbursementMethod` | e.g. "Zelle" |
 
-**Step 1 -- Create Parent Expense Report**
-```
-POST w2x-engine.php
-sObj=Expense_Report__c
-Submitter__c=<contactId>
-Total_Expense__c=<amount>
-Description__c=<vendor - category - notes>
-Approval_Status__c=Submitted
-```
+**Child -- Line Item** (`expense` XML):
+| XML Field | App Field | Notes |
+|-----------|-----------|-------|
+| `id` | `id` | Line item Salesforce ID |
+| `amount` | `amount` | Individual line amount |
+| `date_incurred` | `date` | When expense occurred |
+| `description` | `description` | Used as vendor/display name |
+| `url_to_receipt` | `receiptUrl` | Google Drive link |
+| `expense_report_id` | `reportId` | Links to parent |
 
-- Parse the response to extract the new record ID (the w2x endpoint returns the created record ID on success)
-- Check the response body for `ERROR` string to detect failures (since the endpoint returns HTTP 200 even on errors)
+**Status Mapping** (from `approval_status`):
+- "Submitted" / "Pending" -> `pending`
+- "Approved" -> `approved`  
+- "Reimbersed" (note: typo in API) / "Reimbursed" -> `reimbursed` (new status)
+- "Rejected" / "Denied" -> `rejected`
+- Anything else -> `pending`
 
-**Step 2 -- Create Child Expense Line Item**
-```
-POST w2x-engine.php
-sObj=MPM4_BASE__Milestone1_Expense__c
-MPM4_BASE__Amount__c=<amount>
-MPM4_BASE__Date_Incurred__c=<date>
-MPM4_BASE__Description__c=<vendor - category - notes>
-Expense_Report__c=<parentReportId from Step 1>
-```
+### Files to Create/Modify
 
-- Link the line item to the parent report using the ID from Step 1
-- Skip `Vendor__c` (it's a lookup field); include vendor name in description
-- `URL_to_Receipt__c` will be left empty for now (placeholder for Google Drive integration later)
+**1. New: `src/services/expenseService.ts`**
+- `fetchExpenseReports(email: string)` -- calls the parent endpoint, parses XML, returns `ExpenseReport[]`
+- `fetchExpenseLineItems(email: string)` -- calls the line items endpoint, parses XML, returns `ExpenseLineItem[]`
+- `fetchAllExpenseData(email: string)` -- calls both, groups line items under their parent reports by `expense_report_id`
+- Uses `DOMParser` (same pattern as `authService.ts`)
 
-**Key fixes:**
-- Add response body error checking (detect `ERROR` in response text even with 200 status)
-- Parse the w2x response to extract the created record ID for parent-child linking
-- Return both record IDs in the response for debugging
+**2. Update: `src/components/ExpenseCard.tsx`**
+- Update `Expense` interface to become `ExpenseReport` with new fields: `name`, `reimbursementMethod`, `lineItems[]`, and `status` expanded to include `"reimbursed"`
+- Add a `reimbursed` entry to `statusConfig` (green/teal styling)
+- Make card expandable (accordion-style) -- clicking shows child line items with their descriptions, amounts, dates, and receipt links
 
-**File: `src/hooks/useExpenses.ts`** -- Minor update to handle the new response structure (both report ID and line item ID returned).
+**3. Update: `src/hooks/useExpenses.ts`**
+- Remove all mock data
+- Accept `email` parameter from AuthContext
+- Use `useEffect` to call `fetchAllExpenseData(email)` on mount
+- Add `isLoading` and `error` states
+- Keep `addExpense` for new submissions (prepend to list)
+- Recalculate totals from real data, adding `totalReimbursed`
+
+**4. Update: `src/pages/Dashboard.tsx`**
+- Get `user` from `useAuth()`, pass `user.email` to `useExpenses(email)`
+- Add loading skeleton while fetching
+- Update summary cards: show Pending, Approved, and Reimbursed totals
+- Greet user by first name: "Good morning, {user.firstName}"
+
+**5. Update: `src/pages/Expenses.tsx`**
+- Get `user` from `useAuth()`, pass `user.email` to `useExpenses(email)`
+- Add loading state
+- Add "Reimbursed" tab alongside existing tabs
+- Filter works on the parent report status
 
 ### Technical Details
 
-**w2x Response Parsing:**
-The w2x endpoint likely returns the Salesforce record ID in the response body on success. The function will:
-1. Check for `ERROR` substring in the response body
-2. If no error, extract the record ID (likely a 15 or 18 character Salesforce ID)
-3. Use that ID as the `Expense_Report__c` value when creating the child line item
+**API Endpoints:**
+```
+GET https://api.realintelligence.com/api/specific-wmc-expense-reports-email.py
+  ?orgId=00D5e000000HEcP&email={email}&sandbox=False
 
-**Error Handling:**
-- If parent creation fails, abort and return error (don't create orphaned line items)
-- If child creation fails, return partial success with the parent ID so it can be retried
-- Improved error detection that checks response body content, not just HTTP status
+GET https://api.realintelligence.com/api/specific-wmc-expenses-email.py
+  ?orgId=00D5e000000HEcP&email={email}&sandbox=False
+```
 
-### Files Modified
-| File | Change |
-|------|--------|
-| `supabase/functions/submit-expense/index.ts` | Two-step w2x flow: create parent report, then child line item linked to it |
-| `src/hooks/useExpenses.ts` | Handle updated response with both record IDs |
+**Expandable Card UI:**
+Each ExpenseReport card shows the report name, total amount, status, and date. Tapping expands it using the existing Accordion component to reveal the child line items. Each line item row shows: description, amount, date, and a receipt link icon (opens Google Drive URL in new tab).
+
+**Parallel Fetching:**
+Both endpoints are called simultaneously with `Promise.all` for faster loading.
 
