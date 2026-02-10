@@ -1,43 +1,8 @@
-import { useState, useCallback } from "react";
-import type { Expense } from "@/components/ExpenseCard";
+import { useState, useCallback, useEffect } from "react";
+import type { ExpenseReport } from "@/services/expenseService";
+import { fetchAllExpenseData } from "@/services/expenseService";
 import type { ExpenseFormData } from "@/components/ExpenseForm";
 import { supabase } from "@/integrations/supabase/client";
-
-// Mock data for demo purposes
-const mockExpenses: Expense[] = [
-  {
-    id: "1",
-    vendor: "Delta Airlines",
-    amount: "342.50",
-    date: "2026-02-05",
-    category: "Travel",
-    status: "pending",
-  },
-  {
-    id: "2",
-    vendor: "Marriott Hotels",
-    amount: "189.00",
-    date: "2026-02-04",
-    category: "Lodging",
-    status: "approved",
-  },
-  {
-    id: "3",
-    vendor: "Uber",
-    amount: "24.80",
-    date: "2026-02-03",
-    category: "Transportation",
-    status: "approved",
-  },
-  {
-    id: "4",
-    vendor: "Client Dinner - Nobu",
-    amount: "156.30",
-    date: "2026-02-01",
-    category: "Meals & Entertainment",
-    status: "rejected",
-  },
-];
 
 interface AddExpenseParams {
   formData: ExpenseFormData;
@@ -46,15 +11,28 @@ interface AddExpenseParams {
   receiptFileName?: string;
 }
 
-export function useExpenses() {
-  const [expenses, setExpenses] = useState<Expense[]>(mockExpenses);
+export function useExpenses(email?: string) {
+  const [expenses, setExpenses] = useState<ExpenseReport[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!email) return;
+    setIsLoading(true);
+    setError(null);
+    fetchAllExpenseData(email)
+      .then(setExpenses)
+      .catch((err) => {
+        console.error("Failed to fetch expenses:", err);
+        setError(err.message || "Failed to load expenses");
+      })
+      .finally(() => setIsLoading(false));
+  }, [email]);
 
   const addExpense = useCallback(async (params: AddExpenseParams) => {
     setIsSubmitting(true);
-    
     try {
-      // Call the submit-expense edge function
       const { data, error } = await supabase.functions.invoke("submit-expense", {
         body: {
           contactId: params.contactId,
@@ -68,30 +46,29 @@ export function useExpenses() {
         },
       });
 
-      if (error) {
-        console.error("Edge function error:", error);
-        throw new Error(error.message || "Failed to submit expense");
-      }
-
-      if (data?.error) {
-        throw new Error(data.error);
-      }
+      if (error) throw new Error(error.message || "Failed to submit expense");
+      if (data?.error) throw new Error(data.error);
 
       console.log("Expense submitted:", { reportId: data?.reportId, lineItemId: data?.lineItemId });
 
-      // Add to local state for UI update
-      const newExpense: Expense = {
+      const newReport: ExpenseReport = {
         id: data?.reportId || Date.now().toString(),
-        vendor: params.formData.vendor,
-        amount: parseFloat(params.formData.amount).toFixed(2),
-        date: params.formData.date,
-        category: params.formData.category,
+        name: "New Report",
         status: "pending",
-        description: params.formData.description,
+        amount: parseFloat(params.formData.amount).toFixed(2),
+        description: params.formData.description || params.formData.vendor,
+        date: params.formData.date,
+        lineItems: [{
+          id: data?.lineItemId || Date.now().toString(),
+          amount: parseFloat(params.formData.amount).toFixed(2),
+          date: params.formData.date,
+          description: params.formData.vendor,
+          reportId: data?.reportId || "",
+        }],
       };
 
-      setExpenses((prev) => [newExpense, ...prev]);
-      return newExpense;
+      setExpenses((prev) => [newReport, ...prev]);
+      return newReport;
     } finally {
       setIsSubmitting(false);
     }
@@ -105,5 +82,9 @@ export function useExpenses() {
     .filter((e) => e.status === "approved")
     .reduce((sum, e) => sum + parseFloat(e.amount), 0);
 
-  return { expenses, addExpense, isSubmitting, totalPending, totalApproved };
+  const totalReimbursed = expenses
+    .filter((e) => e.status === "reimbursed")
+    .reduce((sum, e) => sum + parseFloat(e.amount), 0);
+
+  return { expenses, addExpense, isSubmitting, isLoading, error, totalPending, totalApproved, totalReimbursed };
 }
