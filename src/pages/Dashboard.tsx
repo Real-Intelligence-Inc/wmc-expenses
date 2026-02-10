@@ -17,7 +17,7 @@ const Dashboard = () => {
     <div className="px-4 pt-6 pb-4 max-w-lg mx-auto space-y-6">
       {/* Header */}
       <div className="space-y-1">
-        <p className="text-sm text-muted-foreground">Good morning{user?.firstName ? `, ${user.firstName}` : ""} 👋</p>
+        {user?.firstName && <p className="text-sm text-muted-foreground">Welcome, {user.firstName}</p>}
         <h1 className="text-2xl font-display font-bold text-foreground">Expense Report</h1>
       </div>
 
