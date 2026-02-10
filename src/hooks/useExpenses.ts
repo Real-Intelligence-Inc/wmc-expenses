@@ -77,9 +77,11 @@ export function useExpenses() {
         throw new Error(data.error);
       }
 
+      console.log("Expense submitted:", { reportId: data?.reportId, lineItemId: data?.lineItemId });
+
       // Add to local state for UI update
       const newExpense: Expense = {
-        id: Date.now().toString(),
+        id: data?.reportId || Date.now().toString(),
         vendor: params.formData.vendor,
         amount: parseFloat(params.formData.amount).toFixed(2),
         date: params.formData.date,
