@@ -105,16 +105,18 @@ export async function fetchAllExpenseData(email: string): Promise<ExpenseReport[
   const reports = parseReports(reportsXml);
   const lineItems = parseLineItems(itemsXml);
 
-  // Group line items by report ID
+  // Group line items by report ID (normalize to 15-char Salesforce IDs for matching)
+  const normalize = (id: string) => id.substring(0, 15);
   const itemsByReport = new Map<string, ExpenseLineItem[]>();
   for (const item of lineItems) {
-    const list = itemsByReport.get(item.reportId) || [];
+    const key = normalize(item.reportId);
+    const list = itemsByReport.get(key) || [];
     list.push(item);
-    itemsByReport.set(item.reportId, list);
+    itemsByReport.set(key, list);
   }
 
   // Merge and sort by date descending
   return reports
-    .map((r) => ({ ...r, lineItems: itemsByReport.get(r.id) || [] }))
+    .map((r) => ({ ...r, lineItems: itemsByReport.get(normalize(r.id)) || [] }))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
