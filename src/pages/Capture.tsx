@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import ReceiptCapture from "@/components/ReceiptCapture";
@@ -7,39 +7,56 @@ import { useExpenses } from "@/hooks/useExpenses";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 
 const Capture = () => {
   const navigate = useNavigate();
-  const { addLineItem, createReport, isSubmitting } = useExpenses();
   const { user } = useAuth();
+  const { expenses, isLoading, createReport, addLineItem, isSubmitting } = useExpenses(user?.email ?? undefined);
+
   const [reportId, setReportId] = useState<string | null>(null);
-  const [isCreatingReport, setIsCreatingReport] = useState(true);
+  const [isCreatingReport, setIsCreatingReport] = useState(false);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
   const [ocrData, setOcrData] = useState<Partial<ExpenseFormData>>({});
   const [showForm, setShowForm] = useState(false);
 
-  // Step 1: Create parent expense report on mount
+  const pendingReports = useMemo(
+    () => expenses.filter((e) => e.status === "pending"),
+    [expenses]
+  );
+
+  // Auto-select if exactly one pending report
   useEffect(() => {
+    if (isLoading || reportId) return;
+    if (pendingReports.length === 1) {
+      setReportId(pendingReports[0].id);
+    }
+  }, [isLoading, pendingReports, reportId]);
+
+  const handleCreateNew = async () => {
     if (!user?.contactId) return;
-
-    const create = async () => {
-      try {
-        const id = await createReport(user.contactId);
-        setReportId(id);
-      } catch (err) {
-        console.error("Failed to create expense report:", err);
-        const msg = err instanceof Error ? err.message : "Failed to create expense report";
-        toast.error(msg);
-        navigate("/");
-      } finally {
-        setIsCreatingReport(false);
-      }
-    };
-
-    create();
-  }, [user?.contactId, createReport, navigate]);
+    setIsCreatingReport(true);
+    try {
+      const id = await createReport(user.contactId);
+      setReportId(id);
+      toast.success("New expense report created");
+    } catch (err) {
+      console.error("Failed to create expense report:", err);
+      const msg = err instanceof Error ? err.message : "Failed to create expense report";
+      toast.error(msg);
+    } finally {
+      setIsCreatingReport(false);
+    }
+  };
 
   const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -98,10 +115,9 @@ const Capture = () => {
     }
   };
 
-  // Step 2: Add line item to the created report
   const handleSubmit = async (data: ExpenseFormData) => {
     if (!reportId) {
-      toast.error("Expense report not ready. Please wait or try again.");
+      toast.error("Please select an expense report first.");
       return;
     }
 
@@ -121,11 +137,12 @@ const Capture = () => {
     }
   };
 
-  if (isCreatingReport) {
+  // Loading state while fetching existing reports
+  if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Creating expense report…</p>
+        <p className="text-sm text-muted-foreground">Loading expense reports…</p>
       </div>
     );
   }
@@ -139,20 +156,62 @@ const Capture = () => {
         </p>
       </div>
 
-      <ReceiptCapture
-        onImageCaptured={handleImageCaptured}
-        isProcessing={isProcessingOCR}
-      />
+      {/* Report selector */}
+      <div className="space-y-2">
+        <label className="text-sm font-medium text-foreground">Expense Report</label>
+        {pendingReports.length === 0 && !reportId ? (
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">No open expense reports found.</p>
+            <Button onClick={handleCreateNew} disabled={isCreatingReport} size="sm">
+              {isCreatingReport ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                  Creating…
+                </>
+              ) : (
+                "Create New Report"
+              )}
+            </Button>
+          </div>
+        ) : pendingReports.length === 1 ? (
+          <p className="text-sm text-muted-foreground">
+            Using: <span className="font-medium text-foreground">{pendingReports[0].name}</span>
+          </p>
+        ) : (
+          <Select value={reportId ?? undefined} onValueChange={setReportId}>
+            <SelectTrigger>
+              <SelectValue placeholder="Select an expense report" />
+            </SelectTrigger>
+            <SelectContent>
+              {pendingReports.map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
 
-      {showForm && (
-        <div className="animate-fade-in">
-          <h2 className="font-display font-semibold text-foreground mb-3">Expense Details</h2>
-          <ExpenseForm
-            defaultValues={ocrData}
-            onSubmit={handleSubmit}
-            isSubmitting={isSubmitting}
+      {/* Receipt capture – only enabled when a report is selected */}
+      {reportId && (
+        <>
+          <ReceiptCapture
+            onImageCaptured={handleImageCaptured}
+            isProcessing={isProcessingOCR}
           />
-        </div>
+
+          {showForm && (
+            <div className="animate-fade-in">
+              <h2 className="font-display font-semibold text-foreground mb-3">Expense Details</h2>
+              <ExpenseForm
+                defaultValues={ocrData}
+                onSubmit={handleSubmit}
+                isSubmitting={isSubmitting}
+              />
+            </div>
+          )}
+        </>
       )}
     </div>
   );
