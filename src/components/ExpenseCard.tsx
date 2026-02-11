@@ -97,10 +97,6 @@ const ExpenseCard = ({ expense, onDeleteLineItem, onUpdateStatus }: ExpenseCardP
                 </div>
                 <div className="text-right shrink-0">
                   <p className="font-display font-bold text-foreground">${expense.amount}</p>
-                  <Badge variant="outline" className={cn("text-[10px] mt-1", status.className)}>
-                    <StatusIcon className="h-3 w-3 mr-1" />
-                    {status.label}
-                  </Badge>
                 </div>
               </div>
             </AccordionTrigger>
