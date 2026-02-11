@@ -73,9 +73,12 @@ serve(async (req) => {
     if (!payload.contactId) throw new Error("Contact ID is required");
     if (!payload.amount) throw new Error("Amount is required");
 
-    // Build description
+    // Build description - sanitize to avoid special chars that may break w2x form parsing
     const descriptionParts = [payload.vendor, payload.category, payload.description].filter(Boolean);
-    const fullDescription = descriptionParts.join(" - ");
+    const fullDescription = descriptionParts.join(" - ")
+      .replace(/[()[\]{}<>]/g, "") // Remove brackets/parens that may break form parsing
+      .replace(/,/g, " ")          // Replace commas
+      .substring(0, 200);          // Truncate to safe length
 
     // ── Step 1: Create Parent Expense Report ──
     const parentForm = new URLSearchParams();
@@ -83,7 +86,7 @@ serve(async (req) => {
     parentForm.append("Submitter__c", payload.contactId);
     parentForm.append("Total_Expense__c", payload.amount);
     parentForm.append("Description__c", fullDescription);
-    parentForm.append("Approval_Status__c", "Submitted");
+    parentForm.append("Approval_Status__c", "Pending");
 
     const parentResponse = await postToW2X(parentForm, "Parent Expense_Report__c");
     const parentId = extractSalesforceId(parentResponse);
