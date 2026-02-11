@@ -18,7 +18,7 @@ serve(async (req) => {
 
     console.log("Deleting line item:", lineItemId);
 
-    const form = new FormData();
+    const form = new URLSearchParams();
     form.append("retURL", "https://wmc-expenses.lovable.app/");
     form.append("sObj", "MPM4_BASE__Milestone1_Expense__c");
     form.append("action", "delete");
@@ -26,22 +26,17 @@ serve(async (req) => {
 
     const response = await fetch(W2X_ENDPOINT, {
       method: "POST",
-      body: form,
+      body: form.toString(),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       redirect: "manual",
     });
 
     const responseText = await response.text();
     console.log("w2x delete response:", response.status, responseText);
 
-    if (response.status === 302 || response.status === 301 || response.ok) {
-      return new Response(
-        JSON.stringify({ success: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
+    // Check for error in response body first
     if (responseText.toUpperCase().includes("ERROR")) {
-      throw new Error(`Failed to delete line item: ${responseText}`);
+      throw new Error(`w2x engine error: ${responseText.trim()}`);
     }
 
     return new Response(
