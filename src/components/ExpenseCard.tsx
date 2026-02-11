@@ -1,8 +1,12 @@
-import { Receipt, Clock, CheckCircle2, XCircle, Banknote, ChevronDown, ExternalLink } from "lucide-react";
+import { useState } from "react";
+import { Receipt, Clock, CheckCircle2, XCircle, Banknote, ExternalLink, Trash2, Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import type { ExpenseReport } from "@/services/expenseService";
 
 const statusConfig = {
@@ -12,14 +16,63 @@ const statusConfig = {
   reimbursed: { icon: Banknote, label: "Reimbursed", className: "bg-success/10 text-success border-success/20" },
 };
 
-interface ExpenseCardProps {
-  expense: ExpenseReport;
+const sfdcStatuses = [
+  { value: "Not Submitted", label: "Not Submitted" },
+  { value: "Submitted", label: "Submitted" },
+  { value: "Approved", label: "Approved" },
+  { value: "Reimbersed", label: "Reimbursed" },
+  { value: "Not Approved", label: "Not Approved" },
+];
+
+// Map internal status back to SFDC picklist value for default
+function internalToSfdc(status: ExpenseReport["status"]): string {
+  switch (status) {
+    case "approved": return "Approved";
+    case "reimbursed": return "Reimbersed";
+    case "rejected": return "Not Approved";
+    default: return "Submitted";
+  }
 }
 
-const ExpenseCard = ({ expense }: ExpenseCardProps) => {
+interface ExpenseCardProps {
+  expense: ExpenseReport;
+  onDeleteLineItem?: (lineItemId: string, reportId: string) => Promise<void>;
+  onUpdateStatus?: (reportId: string, status: string) => Promise<void>;
+}
+
+const ExpenseCard = ({ expense, onDeleteLineItem, onUpdateStatus }: ExpenseCardProps) => {
   const status = statusConfig[expense.status];
   const StatusIcon = status.icon;
   const hasLineItems = expense.lineItems.length > 0;
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const handleDelete = async (e: React.MouseEvent, lineItemId: string) => {
+    e.stopPropagation();
+    if (!onDeleteLineItem) return;
+    setDeletingId(lineItemId);
+    try {
+      await onDeleteLineItem(lineItemId, expense.id);
+      toast.success("Line item deleted");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to delete");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleStatusChange = async (newStatus: string) => {
+    if (!onUpdateStatus) return;
+    setUpdatingStatus(true);
+    try {
+      await onUpdateStatus(expense.id, newStatus);
+      toast.success("Status updated");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update status");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
 
   return (
     <Card className="animate-fade-in hover:shadow-md transition-shadow">
@@ -34,7 +87,6 @@ const ExpenseCard = ({ expense }: ExpenseCardProps) => {
                   </div>
                   <div className="min-w-0 text-left">
                     <p className="font-semibold text-foreground truncate">{expense.name}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5 truncate">{expense.description}</p>
                     <p className="text-xs text-muted-foreground">{expense.date}</p>
                   </div>
                 </div>
@@ -50,6 +102,30 @@ const ExpenseCard = ({ expense }: ExpenseCardProps) => {
 
             <AccordionContent className="px-4 pb-3">
               <div className="border-t pt-2 space-y-2">
+                {/* Status update */}
+                {onUpdateStatus && (
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-xs font-medium text-muted-foreground">Status:</span>
+                    <Select
+                      defaultValue={internalToSfdc(expense.status)}
+                      onValueChange={handleStatusChange}
+                      disabled={updatingStatus}
+                    >
+                      <SelectTrigger className="h-7 text-xs w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sfdcStatuses.map((s) => (
+                          <SelectItem key={s.value} value={s.value} className="text-xs">
+                            {s.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {updatingStatus && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+                  </div>
+                )}
+
                 {hasLineItems ? (
                   expense.lineItems.map((item) => (
                     <div key={item.id} className="flex items-center justify-between text-sm py-1.5 px-2 rounded-md bg-muted/50">
@@ -69,6 +145,21 @@ const ExpenseCard = ({ expense }: ExpenseCardProps) => {
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </a>
+                        )}
+                        {onDeleteLineItem && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+                            onClick={(e) => handleDelete(e, item.id)}
+                            disabled={deletingId === item.id}
+                          >
+                            {deletingId === item.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3 w-3" />
+                            )}
+                          </Button>
                         )}
                       </div>
                     </div>

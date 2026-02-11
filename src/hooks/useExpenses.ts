@@ -126,5 +126,48 @@ export function useExpenses(email?: string) {
     .filter((e) => e.status === "reimbursed")
     .reduce((sum, e) => sum + parseFloat(e.amount), 0);
 
-  return { expenses, createReport, addLineItem, isSubmitting, isLoading, error, totalPending, totalApproved, totalReimbursed };
+  const deleteLineItem = useCallback(async (lineItemId: string, reportId: string) => {
+    const { data, error } = await supabase.functions.invoke("delete-line-item", {
+      body: { lineItemId },
+    });
+    if (error) throw new Error(error.message || "Failed to delete line item");
+    if (data?.error) throw new Error(data.error);
+
+    // Remove from local state
+    setExpenses((prev) =>
+      prev.map((r) => {
+        if (r.id.substring(0, 15) !== reportId.substring(0, 15)) return r;
+        const updated = r.lineItems.filter((li) => li.id !== lineItemId);
+        const newTotal = updated.reduce((s, li) => s + parseFloat(li.amount), 0);
+        return { ...r, lineItems: updated, amount: newTotal.toFixed(2) };
+      }).filter((r) => r.lineItems.length > 0 || r.id.substring(0, 15) !== reportId.substring(0, 15))
+    );
+  }, []);
+
+  const updateReportStatus = useCallback(async (reportId: string, status: string) => {
+    const { data, error } = await supabase.functions.invoke("update-report-status", {
+      body: { reportId, status },
+    });
+    if (error) throw new Error(error.message || "Failed to update status");
+    if (data?.error) throw new Error(data.error);
+
+    // Map SFDC picklist to internal status
+    const statusMap: Record<string, ExpenseReport["status"]> = {
+      "Not Submitted": "pending",
+      "Submitted": "pending",
+      "Approved": "approved",
+      "Reimbersed": "reimbursed",
+      "Not Approved": "rejected",
+    };
+
+    setExpenses((prev) =>
+      prev.map((r) =>
+        r.id.substring(0, 15) === reportId.substring(0, 15)
+          ? { ...r, status: statusMap[status] || "pending" }
+          : r
+      )
+    );
+  }, []);
+
+  return { expenses, createReport, addLineItem, deleteLineItem, updateReportStatus, isSubmitting, isLoading, error, totalPending, totalApproved, totalReimbursed };
 }

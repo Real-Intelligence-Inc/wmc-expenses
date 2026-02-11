@@ -10,7 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { expenses, totalPending, totalApproved, totalReimbursed, isLoading, error } = useExpenses(user?.email);
+  const { expenses, totalPending, totalApproved, totalReimbursed, isLoading, error, deleteLineItem, updateReportStatus } = useExpenses(user?.email);
   const recentExpenses = expenses.slice(0, 5);
 
   return (
@@ -96,7 +96,7 @@ const Dashboard = () => {
             <p className="text-center text-muted-foreground py-8 text-sm">No expenses yet</p>
           ) : (
             recentExpenses.map((expense) => (
-              <ExpenseCard key={expense.id} expense={expense} />
+              <ExpenseCard key={expense.id} expense={expense} onDeleteLineItem={deleteLineItem} onUpdateStatus={updateReportStatus} />
             ))
           )}
         </div>
