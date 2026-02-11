@@ -9,6 +9,8 @@ interface AddLineItemParams {
   reportId: string;
   receiptFileData?: string;
   receiptFileName?: string;
+  receiptMimeType?: string;
+  userName?: string;
 }
 
 export function useExpenses(email?: string) {
@@ -46,6 +48,29 @@ export function useExpenses(email?: string) {
   const addLineItem = useCallback(async (params: AddLineItemParams) => {
     setIsSubmitting(true);
     try {
+      // Upload receipt to Google Drive if we have file data
+      if (params.receiptFileData && params.userName) {
+        try {
+          const uploadRes = await supabase.functions.invoke("upload-receipt", {
+            body: {
+              userName: params.userName,
+              fileName: params.receiptFileName || `receipt-${Date.now()}.jpg`,
+              mimeType: params.receiptMimeType || "image/jpeg",
+              fileData: params.receiptFileData,
+            },
+          });
+          if (uploadRes.error) {
+            console.warn("Drive upload failed (continuing):", uploadRes.error.message);
+          } else if (uploadRes.data?.error) {
+            console.warn("Drive upload failed (continuing):", uploadRes.data.error);
+          } else {
+            console.log("Receipt uploaded to Drive:", uploadRes.data?.fileId);
+          }
+        } catch (uploadErr) {
+          console.warn("Drive upload error (continuing):", uploadErr);
+        }
+      }
+
       const { data, error } = await supabase.functions.invoke("add-line-item", {
         body: {
           reportId: params.reportId,

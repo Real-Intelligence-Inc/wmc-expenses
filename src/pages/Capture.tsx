@@ -140,6 +140,8 @@ const Capture = () => {
         reportId,
         receiptFileData: receiptBase64 || undefined,
         receiptFileName: receiptFile?.name,
+        receiptMimeType: receiptFile?.type,
+        userName: user?.name,
       });
       toast.success("Expense submitted for approval!");
       navigate("/");
