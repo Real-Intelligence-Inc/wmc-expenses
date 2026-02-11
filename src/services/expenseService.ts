@@ -69,13 +69,16 @@ function parseLineItems(xml: string): ExpenseLineItem[] {
     const id = getText(el, "id");
     if (!id) return;
 
+    const reportId = getText(el, "expense_report_id");
+    if (!reportId) return; // skip entries without a parent report link
+
     items.push({
       id,
       amount: parseFloat(getText(el, "amount") || "0").toFixed(2),
       date: getText(el, "date_incurred"),
       description: getText(el, "description"),
       receiptUrl: getText(el, "url_to_receipt") || undefined,
-      reportId: getText(el, "expense_report_id"),
+      reportId,
     });
   });
 
