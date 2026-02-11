@@ -15,12 +15,12 @@ export async function fetchTasks(email: string): Promise<ProjectTask[]> {
   const parser = new DOMParser();
   const xml = parser.parseFromString(text, "text/xml");
 
-  const records = xml.querySelectorAll("record");
+  const records = xml.querySelectorAll("task");
   const tasks: ProjectTask[] = [];
 
   records.forEach((record) => {
     const id = record.querySelector("id")?.textContent?.trim() || "";
-    const name = record.querySelector("name")?.textContent?.trim() || "";
+    const name = record.querySelector("n")?.textContent?.trim() || "";
     const projectName = record.querySelector("project_name")?.textContent?.trim() || "Unassigned";
 
     if (id && name) {
