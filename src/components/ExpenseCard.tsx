@@ -95,52 +95,52 @@ const ExpenseCard = ({ expense, onDeleteLineItem, onUpdateStatus }: ExpenseCardP
                     <p className="text-xs text-muted-foreground">{expense.date}</p>
                   </div>
                 </div>
-                <div className="text-right shrink-0">
+                <div className="text-right shrink-0" onClick={(e) => e.stopPropagation()}>
                   <p className="font-display font-bold text-foreground">${expense.amount}</p>
+                  {onUpdateStatus ? (() => {
+                    const currentSfdc = internalToSfdc(expense.status);
+                    const isReadOnly = currentSfdc in readOnlyStatusLabels;
+                    if (isReadOnly) {
+                      return (
+                        <Badge variant="outline" className={cn("text-[10px] mt-1", status.className)}>
+                          <StatusIcon className="h-3 w-3 mr-1" />
+                          {readOnlyStatusLabels[currentSfdc] || currentSfdc}
+                        </Badge>
+                      );
+                    }
+                    return (
+                      <div className="flex items-center gap-1 mt-1">
+                        <Select
+                          defaultValue={currentSfdc}
+                          onValueChange={handleStatusChange}
+                          disabled={updatingStatus}
+                        >
+                          <SelectTrigger className="h-6 text-[10px] w-32 border-warning/20">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {editableStatuses.map((s) => (
+                              <SelectItem key={s.value} value={s.value} className="text-xs">
+                                {s.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {updatingStatus && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+                      </div>
+                    );
+                  })() : (
+                    <Badge variant="outline" className={cn("text-[10px] mt-1", status.className)}>
+                      <StatusIcon className="h-3 w-3 mr-1" />
+                      {status.label}
+                    </Badge>
+                  )}
                 </div>
               </div>
             </AccordionTrigger>
 
             <AccordionContent className="px-4 pb-3">
               <div className="border-t pt-2 space-y-2">
-                {/* Status update */}
-                {onUpdateStatus && (() => {
-                  const currentSfdc = internalToSfdc(expense.status);
-                  const isReadOnly = currentSfdc in readOnlyStatusLabels;
-                  if (isReadOnly) {
-                    return (
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="text-xs font-medium text-muted-foreground">Status:</span>
-                        <Badge variant="outline" className={cn("text-xs", status.className)}>
-                          {readOnlyStatusLabels[currentSfdc] || currentSfdc}
-                        </Badge>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="text-xs font-medium text-muted-foreground">Status:</span>
-                      <Select
-                        defaultValue={currentSfdc}
-                        onValueChange={handleStatusChange}
-                        disabled={updatingStatus}
-                      >
-                        <SelectTrigger className="h-7 text-xs w-40">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {editableStatuses.map((s) => (
-                            <SelectItem key={s.value} value={s.value} className="text-xs">
-                              {s.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {updatingStatus && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-                    </div>
-                  );
-                })()}
-
                 {hasLineItems ? (
                   expense.lineItems.map((item) => (
                     <div key={item.id} className="flex items-center justify-between text-sm py-1.5 px-2 rounded-md bg-muted/50">
