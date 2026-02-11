@@ -1,23 +1,26 @@
 
 
-# Fix Delete Line Item - Wrong Form Field
+## Remove Unused Settings Cards
 
-## Problem
-The delete edge function sends `_delete=1` to the w2x engine, but the engine expects `action=delete`. This causes the engine to misinterpret the request (it tries to create/update instead), resulting in the "ERROR creating the record!" response seen in the logs.
+The three settings cards -- Google Drive, Salesforce, and Google Cloud Vision -- are not used by the application. Here is why:
 
-## Fix
-In `supabase/functions/delete-line-item/index.ts`, replace:
-```
-form.append("_delete", "1");
-```
-with:
-```
-form.append("action", "delete");
-```
+- **Google Drive**: Receipt uploads go through a backend function using a service account key stored securely on the server. The folder URL in settings is never read by any upload logic.
+- **Salesforce**: The w2x endpoint URL is hardcoded in the backend function. The "SFDC Endpoint URL" field is never used.
+- **Google Cloud Vision**: Receipt OCR also runs through a backend function. This API key field is never referenced.
 
-Also remove the `sObj` field since the HTML form example doesn't include it -- the `Id` alone identifies the record.
+### What will change
 
-## File Changed
-- `supabase/functions/delete-line-item/index.ts` (line 25: swap `_delete` for `action`, line 23: remove `sObj`)
-- Redeploy the edge function
+Remove all three cards, the associated state variables, the localStorage read/write logic, and the "Save Settings" button from the Settings page. The page will keep:
+
+- The **User Guide** card
+- The **Account** card (with sign-out)
+
+### Technical details
+
+**File: `src/pages/SettingsPage.tsx`**
+- Remove imports: `FolderOpen`, `Globe`, `ExternalLink`, `Input`, `Label`
+- Remove state: `driveFolder`, `sfEndpoint`, `apiKey`
+- Remove `handleSave` function and the `useEffect` that loads from localStorage
+- Remove the three Card sections (Google Drive, Salesforce, Google Cloud Vision)
+- Remove the "Save Settings" Button
 
