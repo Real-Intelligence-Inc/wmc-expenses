@@ -23,17 +23,16 @@ serve(async (req) => {
 
     console.log("Creating expense report for contact:", contactId);
 
-    // Use FormData for multipart/form-data encoding (matches the working HTML form)
-    const form = new FormData();
+    const form = new URLSearchParams();
     form.append("retURL", "https://wmc-expenses.lovable.app/");
     form.append("sObj", "Expense_Report__c");
     form.append("ID_Submitter__c", contactId);
 
     const response = await fetch(W2X_ENDPOINT, {
       method: "POST",
-      // Don't set Content-Type header — fetch sets it automatically with boundary for FormData
-      body: form,
-      redirect: "manual", // Don't follow redirect to retURL
+      body: form.toString(),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      redirect: "manual",
     });
 
     const responseText = await response.text();
