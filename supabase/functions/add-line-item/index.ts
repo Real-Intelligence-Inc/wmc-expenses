@@ -32,7 +32,9 @@ serve(async (req) => {
 
     console.log("Adding line item to report:", reportId);
 
-    const form = new URLSearchParams();
+    // Use FormData for multipart/form-data encoding (matches the working HTML form)
+    const form = new FormData();
+    form.append("retURL", "https://worldmotoclash.com");
     form.append("sObj", "MPM4_BASE__Milestone1_Expense__c");
     form.append("MPM4_BASE__Amount__c", amount);
     form.append("MPM4_BASE__Date_Incurred__c", date);
@@ -41,12 +43,24 @@ serve(async (req) => {
 
     const response = await fetch(W2X_ENDPOINT, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: form.toString(),
+      body: form,
+      redirect: "manual",
     });
 
     const responseText = await response.text();
     console.log("w2x response:", response.status, responseText);
+
+    // A redirect means success
+    if (response.status === 302 || response.status === 301) {
+      const location = response.headers.get("Location") || "";
+      console.log("Redirect location:", location);
+      const lineItemId = extractSalesforceId(location) || extractSalesforceId(responseText);
+      console.log("Line item created (from redirect):", lineItemId);
+      return new Response(
+        JSON.stringify({ success: true, lineItemId }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     if (!response.ok) {
       throw new Error(`HTTP error [${response.status}]: ${responseText}`);
