@@ -48,10 +48,10 @@ const ExpenseCard = ({ expense }: ExpenseCardProps) => {
               </div>
             </AccordionTrigger>
 
-            {hasLineItems && (
-              <AccordionContent className="px-4 pb-3">
-                <div className="border-t pt-2 space-y-2">
-                  {expense.lineItems.map((item) => (
+            <AccordionContent className="px-4 pb-3">
+              <div className="border-t pt-2 space-y-2">
+                {hasLineItems ? (
+                  expense.lineItems.map((item) => (
                     <div key={item.id} className="flex items-center justify-between text-sm py-1.5 px-2 rounded-md bg-muted/50">
                       <div className="min-w-0 flex-1">
                         <p className="text-foreground truncate">{item.description}</p>
@@ -72,10 +72,19 @@ const ExpenseCard = ({ expense }: ExpenseCardProps) => {
                         )}
                       </div>
                     </div>
-                  ))}
-                </div>
-              </AccordionContent>
-            )}
+                  ))
+                ) : (
+                  <div className="text-sm text-muted-foreground py-2 px-2">
+                    <p><span className="font-medium text-foreground">Report:</span> {expense.name}</p>
+                    <p><span className="font-medium text-foreground">Total:</span> ${expense.amount}</p>
+                    {expense.reimbursementMethod && (
+                      <p><span className="font-medium text-foreground">Reimbursement:</span> {expense.reimbursementMethod}</p>
+                    )}
+                    <p className="text-xs mt-1 italic">Individual line items not available from source</p>
+                  </div>
+                )}
+              </div>
+            </AccordionContent>
           </AccordionItem>
         </Accordion>
       </CardContent>
