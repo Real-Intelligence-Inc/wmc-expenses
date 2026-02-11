@@ -31,17 +31,18 @@ serve(async (req) => {
       .replace(/,/g, " ")
       .substring(0, 200);
 
-    console.log("Adding line item to report:", reportId, "task:", taskId);
+    console.log("Adding line item to report:", reportId, "task:", taskId, "amount:", amount, "date:", date);
 
     // Use FormData for multipart/form-data encoding (matches the working HTML form)
+    // Field prefixes: ID_ for lookups, string_ for text/number values
     const form = new FormData();
     form.append("retURL", "https://wmc-expenses.lovable.app/");
     form.append("sObj", "MPM4_BASE__Milestone1_Expense__c");
     form.append("string_MPM4_BASE__Amount__c", amount);
-    form.append("MPM4_BASE__Date_Incurred__c", date);
-    form.append("MPM4_BASE__Description__c", fullDescription);
+    form.append("string_MPM4_BASE__Date_Incurred__c", date);
+    form.append("string_MPM4_BASE__Description__c", fullDescription);
     form.append("ID_Expense_Report__c", reportId);
-    form.append("MPM4_BASE__Project_Task__c", taskId);
+    form.append("ID_MPM4_BASE__Project_Task__c", taskId);
 
     const response = await fetch(W2X_ENDPOINT, {
       method: "POST",
