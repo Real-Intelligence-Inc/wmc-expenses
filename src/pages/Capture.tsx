@@ -58,6 +58,7 @@ const Capture = () => {
         amount: data.amount || "",
         date: data.date || new Date().toISOString().split("T")[0],
         category: data.category || "",
+        description: data.description || "",
       };
 
       setOcrData(ocrResult);
