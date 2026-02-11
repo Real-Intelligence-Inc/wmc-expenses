@@ -14,7 +14,7 @@ export interface ExpenseLineItem {
 export interface ExpenseReport {
   id: string;
   name: string;
-  status: "pending" | "approved" | "rejected" | "reimbursed";
+  status: "pending" | "submitted" | "approved" | "rejected" | "reimbursed";
   amount: string;
   description: string;
   date: string;
@@ -27,6 +27,7 @@ function mapStatus(raw: string): ExpenseReport["status"] {
   if (s === "approved") return "approved";
   if (s === "reimbersed" || s === "reimbursed") return "reimbursed";
   if (s === "rejected" || s === "denied") return "rejected";
+  if (s === "submitted") return "submitted";
   return "pending";
 }
 
