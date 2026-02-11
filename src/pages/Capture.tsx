@@ -7,6 +7,7 @@ import { useExpenses } from "@/hooks/useExpenses";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
+import { fetchTasks, type ProjectTask } from "@/services/taskService";
 import {
   Select,
   SelectContent,
@@ -28,6 +29,18 @@ const Capture = () => {
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
   const [ocrData, setOcrData] = useState<Partial<ExpenseFormData>>({});
   const [showForm, setShowForm] = useState(false);
+  const [tasks, setTasks] = useState<ProjectTask[]>([]);
+  const [isLoadingTasks, setIsLoadingTasks] = useState(false);
+
+  // Fetch tasks on mount
+  useEffect(() => {
+    if (!user?.email) return;
+    setIsLoadingTasks(true);
+    fetchTasks(user.email)
+      .then(setTasks)
+      .catch((err) => console.error("Failed to fetch tasks:", err))
+      .finally(() => setIsLoadingTasks(false));
+  }, [user?.email]);
 
   const pendingReports = useMemo(
     () => expenses.filter((e) => e.status === "pending"),
@@ -208,6 +221,8 @@ const Capture = () => {
                 defaultValues={ocrData}
                 onSubmit={handleSubmit}
                 isSubmitting={isSubmitting}
+                tasks={tasks}
+                isLoadingTasks={isLoadingTasks}
               />
             </div>
           )}

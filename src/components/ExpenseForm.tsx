@@ -5,7 +5,9 @@ import { Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { ProjectTask } from "@/services/taskService";
+import { groupTasksByProject } from "@/services/taskService";
 
 const expenseSchema = z.object({
   vendor: z.string().min(1, "Vendor is required"),
@@ -16,6 +18,7 @@ const expenseSchema = z.object({
   date: z.string().min(1, "Date is required"),
   category: z.string().min(1, "Category is required"),
   description: z.string().optional(),
+  taskId: z.string().min(1, "Project task is required"),
 });
 
 export type ExpenseFormData = z.infer<typeof expenseSchema>;
@@ -24,6 +27,8 @@ interface ExpenseFormProps {
   defaultValues?: Partial<ExpenseFormData>;
   onSubmit: (data: ExpenseFormData) => void;
   isSubmitting?: boolean;
+  tasks?: ProjectTask[];
+  isLoadingTasks?: boolean;
 }
 
 const categories = [
@@ -37,7 +42,7 @@ const categories = [
   "Other",
 ];
 
-const ExpenseForm = ({ defaultValues, onSubmit, isSubmitting }: ExpenseFormProps) => {
+const ExpenseForm = ({ defaultValues, onSubmit, isSubmitting, tasks = [], isLoadingTasks }: ExpenseFormProps) => {
   const form = useForm<ExpenseFormData>({
     resolver: zodResolver(expenseSchema),
     defaultValues: {
@@ -46,13 +51,46 @@ const ExpenseForm = ({ defaultValues, onSubmit, isSubmitting }: ExpenseFormProps
       date: new Date().toISOString().split("T")[0],
       category: "",
       description: "",
+      taskId: "",
       ...defaultValues,
     },
   });
 
+  const grouped = groupTasksByProject(tasks);
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="taskId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Project Task *</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder={isLoadingTasks ? "Loading tasks…" : "Select a task"} />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {Object.entries(grouped).map(([project, projectTasks]) => (
+                    <SelectGroup key={project}>
+                      <SelectLabel>{project}</SelectLabel>
+                      {projectTasks.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
         <FormField
           control={form.control}
           name="vendor"

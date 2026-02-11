@@ -25,7 +25,7 @@ serve(async (req) => {
 
     // Use FormData for multipart/form-data encoding (matches the working HTML form)
     const form = new FormData();
-    form.append("retURL", "https://worldmotoclash.com");
+    form.append("retURL", "https://wmc-expenses.lovable.app/");
     form.append("sObj", "Expense_Report__c");
     form.append("ID_Submitter__c", contactId);
 

@@ -18,10 +18,11 @@ serve(async (req) => {
   }
 
   try {
-    const { reportId, amount, date, description, vendor, category } = await req.json();
+    const { reportId, amount, date, description, vendor, category, taskId } = await req.json();
 
     if (!reportId) throw new Error("Report ID is required");
     if (!amount) throw new Error("Amount is required");
+    if (!taskId) throw new Error("Task ID is required");
 
     // Build description
     const descParts = [vendor, category, description].filter(Boolean);
@@ -30,16 +31,17 @@ serve(async (req) => {
       .replace(/,/g, " ")
       .substring(0, 200);
 
-    console.log("Adding line item to report:", reportId);
+    console.log("Adding line item to report:", reportId, "task:", taskId);
 
     // Use FormData for multipart/form-data encoding (matches the working HTML form)
     const form = new FormData();
-    form.append("retURL", "https://worldmotoclash.com");
+    form.append("retURL", "https://wmc-expenses.lovable.app/");
     form.append("sObj", "MPM4_BASE__Milestone1_Expense__c");
-    form.append("MPM4_BASE__Amount__c", amount);
+    form.append("string_MPM4_BASE__Amount__c", amount);
     form.append("MPM4_BASE__Date_Incurred__c", date);
     form.append("MPM4_BASE__Description__c", fullDescription);
-    form.append("Expense_Report__c", reportId);
+    form.append("ID_Expense_Report__c", reportId);
+    form.append("MPM4_BASE__Project_Task__c", taskId);
 
     const response = await fetch(W2X_ENDPOINT, {
       method: "POST",
