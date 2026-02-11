@@ -77,7 +77,7 @@ const Dashboard = () => {
       {/* Recent expenses */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display font-semibold text-foreground">Recent Expenses</h2>
+          <h2 className="font-display font-semibold text-foreground">Recent Expense Reports</h2>
           <button
             onClick={() => navigate("/expenses")}
             className="text-sm text-primary font-medium hover:underline"
