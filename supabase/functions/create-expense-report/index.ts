@@ -26,7 +26,8 @@ serve(async (req) => {
     // Minimal payload – only the submitter
     const form = new URLSearchParams();
     form.append("sObj", "Expense_Report__c");
-    form.append("Submitter__c", contactId);
+    form.append("retURL", "https://worldmotoclash.com");
+    form.append("ID_Submitter__c", contactId);
 
     const response = await fetch(W2X_ENDPOINT, {
       method: "POST",
