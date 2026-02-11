@@ -41,8 +41,12 @@ const tools = [
             ],
             description: "The expense category that best fits this receipt",
           },
+          description: {
+            type: "string",
+            description: "A concise summary of what was purchased, including product/service names and quantities",
+          },
         },
-        required: ["vendor", "amount", "date", "category"],
+        required: ["vendor", "amount", "date", "category", "description"],
       },
     },
   },
@@ -85,7 +89,7 @@ serve(async (req) => {
     const content = [
       {
         type: "text",
-        text: "Analyze this receipt and extract the vendor name, total amount, date, and suggest a category. Use the extract_receipt_data function to return the structured data. If you cannot read certain fields, make your best guess or use reasonable defaults.",
+        text: "Carefully analyze this receipt. Extract:\n1. The exact business/company name (not generic - look for the company name in the header/logo area)\n2. The total amount paid (final total after tax, not subtotal - numbers only, no currency symbol)\n3. The transaction date in YYYY-MM-DD format\n4. The best matching expense category\n5. A concise description of what was purchased (include product/service names and quantities)\n\nUse the extract_receipt_data function to return the structured data.",
       },
       {
         type: "image_url",
@@ -102,7 +106,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: "google/gemini-3-flash-preview",
         messages: [
           {
             role: "user",
