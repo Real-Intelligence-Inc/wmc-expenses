@@ -1,66 +1,49 @@
 
 
-# Split Expense Submission into Two Steps
+# Fix Expense Report Creation and Use Existing Reports
 
-## Problem
-The current flow tries to create both an Expense Report and a Line Item in a single call, but the w2x engine is rejecting the parent Expense Report creation. The likely cause is that too many fields are being sent -- the w2x engine may only need the `Submitter__c` to create the parent, with other fields being optional or causing validation errors.
-
-## New Flow
-
-```text
-Step 1: Create Expense Report          Step 2: Add Line Item(s) to it
-+----------------------------+         +----------------------------+
-| User taps "New Expense"    |         | User captures receipt      |
-| -> App creates parent      |         | -> OCR extracts data       |
-|    Expense_Report__c with  |         | -> User confirms details   |
-|    just Submitter__c       |         | -> App creates child       |
-| -> Returns report ID       |         |    line item under the     |
-| -> Navigates to Capture    |         |    parent report ID        |
-+----------------------------+         +----------------------------+
-```
+## Root Cause Found
+The `create-expense-report` edge function uses the wrong field name: `Submitter__c` instead of `ID_Submitter__c`. The working HTML form you shared confirms the correct field name. The form also includes a `retURL` parameter.
 
 ## Changes
 
-### 1. New Edge Function: `create-expense-report`
-- Accepts only `contactId` (Submitter__c) as required field
-- Sends minimal payload to w2x: `sObj=Expense_Report__c` and `Submitter__c`
-- No Description, no Total, no Approval Status -- just the bare minimum to avoid the "ERROR creating the record" issue
-- Returns the new Salesforce report ID
+### 1. Fix `create-expense-report` edge function
+- Change `Submitter__c` to `ID_Submitter__c`
+- Add `retURL` parameter (required by the w2x engine)
+- This should fix the "ERROR creating the record!" failure
 
-### 2. Update Edge Function: `submit-expense` -> `add-line-item`
-- Rename/refactor to only create the child `MPM4_BASE__Milestone1_Expense__c`
-- Accepts `reportId`, `amount`, `date`, `description`, `vendor`, `category`
-- No longer creates the parent -- it already exists
+### 2. Update `Capture.tsx` -- use existing pending reports first
+- On mount, fetch the user's expenses via `useExpenses(user.email)`
+- Filter for reports with `"pending"` status (non-submitted)
+- If one pending report exists: auto-select it, skip creation
+- If multiple: show a dropdown to pick one
+- If none: auto-create a new report (now that the field name is fixed)
+- Receipt capture UI only enabled once a report is selected
 
-### 3. Update UI Flow (`Capture.tsx`)
-- When user navigates to `/capture`, the page first calls `create-expense-report` with the user's contact ID
-- Shows a loading state while the report is created
-- Once the report ID is returned, proceeds with the receipt capture and form as before
-- On form submit, calls the updated `add-line-item` function with the report ID
-
-### 4. Update `useExpenses` Hook
-- Split `addExpense` into two functions: `createReport` and `addLineItem`
-- `createReport` calls the new edge function
-- `addLineItem` calls the updated edge function
-
-### 5. Dashboard "New Expense" Button
-- No change needed -- it still navigates to `/capture`, which handles report creation automatically
+### 3. Minor update to `useExpenses` hook
+- Accept email as parameter to fetch existing expenses on the Capture page
+- No structural changes needed -- `createReport` and `addLineItem` stay as-is
 
 ## Technical Details
 
-**New edge function `create-expense-report/index.ts`:**
-- POST body: `{ contactId: string }`
-- w2x payload: `sObj=Expense_Report__c&Submitter__c={contactId}`
-- Response: `{ success: true, reportId: string }`
+**Edge function fix (`create-expense-report/index.ts`):**
+```
+// Before (broken)
+form.append("Submitter__c", contactId);
 
-**Updated `submit-expense/index.ts` (renamed to `add-line-item`):**
-- POST body: `{ reportId, amount, date, description, vendor, category }`
-- w2x payload: `sObj=MPM4_BASE__Milestone1_Expense__c&MPM4_BASE__Amount__c=...&Expense_Report__c={reportId}`
-- Response: `{ success: true, lineItemId: string }`
+// After (fixed)
+form.append("retURL", "https://worldmotoclash.com");
+form.append("ID_Submitter__c", contactId);
+```
 
-**Updated `Capture.tsx` flow:**
-1. On mount: call `create-expense-report` with `user.contactId`
-2. Store `reportId` in state
-3. Show receipt capture UI once report is created
-4. On form submit: call `add-line-item` with `reportId` + form data
+**Capture.tsx revised flow:**
+1. Fetch expenses with `useExpenses(user.email)`
+2. Filter: `expenses.filter(e => e.status === "pending")`
+3. If pending reports found: auto-select (or show picker if multiple)
+4. If none found: call `createReport(user.contactId)` as fallback
+5. Once `reportId` is set, show receipt capture and form
+6. On submit: call `addLineItem` with selected report ID
 
+**Files to modify:**
+- `supabase/functions/create-expense-report/index.ts` -- fix field name and add retURL
+- `src/pages/Capture.tsx` -- add report lookup logic with pending filter and selector UI
