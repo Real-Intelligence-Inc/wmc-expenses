@@ -5,3 +5,9 @@ verify_jwt = false
 
 [functions.submit-expense]
 verify_jwt = false
+
+[functions.create-expense-report]
+verify_jwt = false
+
+[functions.add-line-item]
+verify_jwt = false
