@@ -49,6 +49,7 @@ export function useExpenses(email?: string) {
     setIsSubmitting(true);
     try {
       // Upload receipt to Google Drive if we have file data
+      let receiptUrl: string | undefined;
       if (params.receiptFileData && params.userName) {
         try {
           const uploadRes = await supabase.functions.invoke("upload-receipt", {
@@ -65,6 +66,7 @@ export function useExpenses(email?: string) {
             console.warn("Drive upload failed (continuing):", uploadRes.data.error);
           } else {
             console.log("Receipt uploaded to Drive:", uploadRes.data?.fileId);
+            receiptUrl = uploadRes.data?.webViewLink;
           }
         } catch (uploadErr) {
           console.warn("Drive upload error (continuing):", uploadErr);
@@ -80,6 +82,7 @@ export function useExpenses(email?: string) {
           description: params.formData.description,
           date: params.formData.date,
           taskId: params.formData.taskId,
+          receiptUrl,
         },
       });
 

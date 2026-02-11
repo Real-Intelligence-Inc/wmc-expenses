@@ -18,7 +18,7 @@ serve(async (req) => {
   }
 
   try {
-    const { reportId, amount, date, description, vendor, category, taskId } = await req.json();
+    const { reportId, amount, date, description, vendor, category, taskId, receiptUrl } = await req.json();
 
     if (!reportId) throw new Error("Report ID is required");
     if (!amount) throw new Error("Amount is required");
@@ -43,6 +43,9 @@ serve(async (req) => {
     form.append("string_MPM4_BASE__Description__c", fullDescription);
     form.append("ID_Expense_Report__c", reportId);
     form.append("ID_MPM4_BASE__Project_Task__c", taskId);
+    if (receiptUrl) {
+      form.append("string_URL_to_Receipt__c", receiptUrl);
+    }
 
     const response = await fetch(W2X_ENDPOINT, {
       method: "POST",
