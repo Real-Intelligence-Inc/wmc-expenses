@@ -44,7 +44,7 @@ const Capture = () => {
   }, [user?.email]);
 
   const pendingReports = useMemo(
-    () => expenses.filter((e) => e.status === "pending" || e.status === "submitted"),
+    () => expenses.filter((e) => e.status === "pending"),
     [expenses]
   );
 
