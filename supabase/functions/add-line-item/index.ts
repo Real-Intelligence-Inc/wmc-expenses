@@ -39,7 +39,10 @@ serve(async (req) => {
     form.append("retURL", "https://wmc-expenses.lovable.app/");
     form.append("sObj", "MPM4_BASE__Milestone1_Expense__c");
     form.append("string_MPM4_BASE__Amount__c", amount);
-    form.append("string_MPM4_BASE__Date_Incurred__c", date);
+    // Convert YYYY-MM-DD to MM/DD/YYYY for Salesforce
+    const [y, m, d] = date.split("-");
+    const sfDate = `${m}/${d}/${y}`;
+    form.append("string_MPM4_BASE__Date_Incurred__c", sfDate);
     form.append("string_MPM4_BASE__Description__c", fullDescription);
     form.append("ID_Expense_Report__c", reportId);
     form.append("ID_MPM4_BASE__Project_Task__c", taskId);
