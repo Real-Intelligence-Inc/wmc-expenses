@@ -54,6 +54,7 @@ export function useExpenses(email?: string) {
           category: params.formData.category,
           description: params.formData.description,
           date: params.formData.date,
+          taskId: params.formData.taskId,
         },
       });
 
