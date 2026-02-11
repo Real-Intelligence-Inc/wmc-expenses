@@ -1,87 +1,42 @@
 
 
-## Fetch Real Expense Reports and Line Items from Salesforce
+## Improve Receipt OCR to Extract More Detail
 
-### Overview
-Replace mock data with live data from two Salesforce API endpoints. The app will display **Expense Reports** (parent records) as the primary view, each expandable to show its child **Line Items**.
+### Problem
+The AI receipt scanner only extracts 4 fields (vendor, amount, date, category) and misses important details. The "Notes" field is always empty, and the vendor name extraction could be more accurate. For example, the HeyGen receipt ($29.00) was returned as "Sample Vendor" at $45.99.
 
-### Data Model
+### Solution
+Update the backend edge function's AI tool schema and prompt to extract richer data, including a description/notes field with line item details.
 
-**Parent -- Expense Report** (`expensereport` XML):
-| XML Field | App Field | Notes |
-|-----------|-----------|-------|
-| `id` | `id` | Salesforce record ID |
-| `name` | `name` | e.g. "ER-00013" |
-| `approval_status` | `status` | Map to pending/approved/rejected/reimbursed |
-| `total_expense` | `amount` | Total for the report |
-| `description` | `description` | Report-level description |
-| `created_date` | `date` | When it was created |
-| `reimbursement_method` | `reimbursementMethod` | e.g. "Zelle" |
+### Changes
 
-**Child -- Line Item** (`expense` XML):
-| XML Field | App Field | Notes |
-|-----------|-----------|-------|
-| `id` | `id` | Line item Salesforce ID |
-| `amount` | `amount` | Individual line amount |
-| `date_incurred` | `date` | When expense occurred |
-| `description` | `description` | Used as vendor/display name |
-| `url_to_receipt` | `receiptUrl` | Google Drive link |
-| `expense_report_id` | `reportId` | Links to parent |
+**1. `supabase/functions/process-receipt/index.ts`**
+- Add a `description` field to the `extract_receipt_data` tool schema so the AI returns a summary of what was purchased (e.g. "HeyGen Creator Unlimited Platform - 1x $29.00")
+- Improve the prompt to be more explicit: extract the exact vendor/company name from the receipt header, the total amount paid, and generate a concise business purpose description from the line items
+- Update model to `google/gemini-3-flash-preview` for better extraction accuracy
 
-**Status Mapping** (from `approval_status`):
-- "Submitted" / "Pending" -> `pending`
-- "Approved" -> `approved`  
-- "Reimbersed" (note: typo in API) / "Reimbursed" -> `reimbursed` (new status)
-- "Rejected" / "Denied" -> `rejected`
-- Anything else -> `pending`
-
-### Files to Create/Modify
-
-**1. New: `src/services/expenseService.ts`**
-- `fetchExpenseReports(email: string)` -- calls the parent endpoint, parses XML, returns `ExpenseReport[]`
-- `fetchExpenseLineItems(email: string)` -- calls the line items endpoint, parses XML, returns `ExpenseLineItem[]`
-- `fetchAllExpenseData(email: string)` -- calls both, groups line items under their parent reports by `expense_report_id`
-- Uses `DOMParser` (same pattern as `authService.ts`)
-
-**2. Update: `src/components/ExpenseCard.tsx`**
-- Update `Expense` interface to become `ExpenseReport` with new fields: `name`, `reimbursementMethod`, `lineItems[]`, and `status` expanded to include `"reimbursed"`
-- Add a `reimbursed` entry to `statusConfig` (green/teal styling)
-- Make card expandable (accordion-style) -- clicking shows child line items with their descriptions, amounts, dates, and receipt links
-
-**3. Update: `src/hooks/useExpenses.ts`**
-- Remove all mock data
-- Accept `email` parameter from AuthContext
-- Use `useEffect` to call `fetchAllExpenseData(email)` on mount
-- Add `isLoading` and `error` states
-- Keep `addExpense` for new submissions (prepend to list)
-- Recalculate totals from real data, adding `totalReimbursed`
-
-**4. Update: `src/pages/Dashboard.tsx`**
-- Get `user` from `useAuth()`, pass `user.email` to `useExpenses(email)`
-- Add loading skeleton while fetching
-- Update summary cards: show Pending, Approved, and Reimbursed totals
-- Greet user by first name: "Good morning, {user.firstName}"
-
-**5. Update: `src/pages/Expenses.tsx`**
-- Get `user` from `useAuth()`, pass `user.email` to `useExpenses(email)`
-- Add loading state
-- Add "Reimbursed" tab alongside existing tabs
-- Filter works on the parent report status
+**2. `src/pages/Capture.tsx`**
+- Map the new `description` field from the OCR response into the form's `description` (Notes) field so it auto-populates
 
 ### Technical Details
 
-**API Endpoints:**
+Updated tool schema adds:
 ```
-GET https://api.realintelligence.com/api/specific-wmc-expense-reports-email.py
-  ?orgId=00D5e000000HEcP&email={email}&sandbox=False
-
-GET https://api.realintelligence.com/api/specific-wmc-expenses-email.py
-  ?orgId=00D5e000000HEcP&email={email}&sandbox=False
+description: {
+  type: "string",
+  description: "A concise summary of what was purchased, including line item names and quantities"
+}
 ```
 
-**Expandable Card UI:**
-Each ExpenseReport card shows the report name, total amount, status, and date. Tapping expands it using the existing Accordion component to reveal the child line items. Each line item row shows: description, amount, date, and a receipt link icon (opens Google Drive URL in new tab).
+Updated prompt:
+```
+Carefully analyze this receipt. Extract:
+1. The exact business/company name (not generic - look for the company name in the header/logo area)
+2. The total amount paid (final total, not subtotal)
+3. The transaction date
+4. The best matching category
+5. A concise description of what was purchased (include product/service names and quantities)
+```
 
-**Parallel Fetching:**
-Both endpoints are called simultaneously with `Promise.all` for faster loading.
+The Capture page will then pass `description: data.description || ""` into the form defaults, auto-filling the Notes field.
 
