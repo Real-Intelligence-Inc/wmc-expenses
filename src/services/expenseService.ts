@@ -119,5 +119,5 @@ export async function fetchAllExpenseData(email: string): Promise<ExpenseReport[
   // Merge and sort by date descending
   return reports
     .map((r) => ({ ...r, lineItems: itemsByReport.get(normalize(r.id)) || [] }))
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
 }
