@@ -39,6 +39,17 @@ const SettingsPage = () => {
     <div className="px-4 pt-6 pb-4 max-w-lg mx-auto space-y-4">
       <h1 className="text-2xl font-display font-bold text-foreground">Settings</h1>
 
+      {/* User Guide */}
+      <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate("/guide")}>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <BookOpen className="h-5 w-5 text-primary" />
+            User Guide
+          </CardTitle>
+          <CardDescription>Learn how to use the WMC Expense App</CardDescription>
+        </CardHeader>
+      </Card>
+
       {/* User Info Card */}
       <Card>
         <CardHeader>
@@ -135,11 +146,6 @@ const SettingsPage = () => {
 
       <Button onClick={handleSave} className="w-full" size="lg">
         Save Settings
-      </Button>
-
-      <Button variant="outline" className="w-full" size="lg" onClick={() => navigate("/guide")}>
-        <BookOpen className="h-4 w-4 mr-2" />
-        User Guide
       </Button>
     </div>
   );
