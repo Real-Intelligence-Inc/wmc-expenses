@@ -20,6 +20,7 @@ serve(async (req) => {
 
     const form = new FormData();
     form.append("retURL", "https://wmc-expenses.lovable.app/");
+    form.append("sObj", "MPM4_BASE__Milestone1_Expense__c");
     form.append("action", "delete");
     form.append("Id", lineItemId);
 
