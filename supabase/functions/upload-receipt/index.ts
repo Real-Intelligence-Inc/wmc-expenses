@@ -19,7 +19,7 @@ async function getAccessToken(sa: ServiceAccountKey): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const claim = {
     iss: sa.client_email,
-    scope: "https://www.googleapis.com/auth/drive.file",
+    scope: "https://www.googleapis.com/auth/drive",
     aud: sa.token_uri,
     iat: now,
     exp: now + 3600,
