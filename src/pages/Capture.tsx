@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import ReceiptCapture from "@/components/ReceiptCapture";
@@ -6,16 +6,40 @@ import ExpenseForm, { type ExpenseFormData } from "@/components/ExpenseForm";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { Loader2 } from "lucide-react";
 
 const Capture = () => {
   const navigate = useNavigate();
-  const { addExpense, isSubmitting } = useExpenses();
+  const { addLineItem, createReport, isSubmitting } = useExpenses();
   const { user } = useAuth();
+  const [reportId, setReportId] = useState<string | null>(null);
+  const [isCreatingReport, setIsCreatingReport] = useState(true);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
   const [ocrData, setOcrData] = useState<Partial<ExpenseFormData>>({});
   const [showForm, setShowForm] = useState(false);
+
+  // Step 1: Create parent expense report on mount
+  useEffect(() => {
+    if (!user?.contactId) return;
+
+    const create = async () => {
+      try {
+        const id = await createReport(user.contactId);
+        setReportId(id);
+      } catch (err) {
+        console.error("Failed to create expense report:", err);
+        const msg = err instanceof Error ? err.message : "Failed to create expense report";
+        toast.error(msg);
+        navigate("/");
+      } finally {
+        setIsCreatingReport(false);
+      }
+    };
+
+    create();
+  }, [user?.contactId, createReport, navigate]);
 
   const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -31,11 +55,9 @@ const Capture = () => {
     setIsProcessingOCR(true);
 
     try {
-      // Convert file to base64
       const base64Data = await fileToBase64(file);
       setReceiptBase64(base64Data);
 
-      // Call the OCR edge function
       const { data, error } = await supabase.functions.invoke("process-receipt", {
         body: {
           fileData: base64Data,
@@ -43,16 +65,9 @@ const Capture = () => {
         },
       });
 
-      if (error) {
-        console.error("OCR error:", error);
-        throw new Error(error.message || "Failed to process receipt");
-      }
+      if (error) throw new Error(error.message || "Failed to process receipt");
+      if (data?.error) throw new Error(data.error);
 
-      if (data?.error) {
-        throw new Error(data.error);
-      }
-
-      // Set the extracted data
       const ocrResult: Partial<ExpenseFormData> = {
         vendor: data.vendor || "",
         amount: data.amount || "",
@@ -67,7 +82,7 @@ const Capture = () => {
     } catch (error) {
       console.error("Error processing receipt:", error);
       const message = error instanceof Error ? error.message : "Failed to scan receipt";
-      
+
       if (message.includes("Rate limit")) {
         toast.error("Please try again in a moment");
       } else if (message.includes("credits")) {
@@ -75,27 +90,25 @@ const Capture = () => {
       } else {
         toast.error(message);
       }
-      
-      // Show form with empty data so user can enter manually
-      setOcrData({
-        date: new Date().toISOString().split("T")[0],
-      });
+
+      setOcrData({ date: new Date().toISOString().split("T")[0] });
       setShowForm(true);
     } finally {
       setIsProcessingOCR(false);
     }
   };
 
+  // Step 2: Add line item to the created report
   const handleSubmit = async (data: ExpenseFormData) => {
-    if (!user?.contactId) {
-      toast.error("Unable to submit: User contact ID not found. Please re-login.");
+    if (!reportId) {
+      toast.error("Expense report not ready. Please wait or try again.");
       return;
     }
 
     try {
-      await addExpense({
+      await addLineItem({
         formData: data,
-        contactId: user.contactId,
+        reportId,
         receiptFileData: receiptBase64 || undefined,
         receiptFileName: receiptFile?.name,
       });
@@ -107,6 +120,15 @@ const Capture = () => {
       toast.error(message);
     }
   };
+
+  if (isCreatingReport) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Creating expense report…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="px-4 pt-6 pb-4 max-w-lg mx-auto space-y-6">

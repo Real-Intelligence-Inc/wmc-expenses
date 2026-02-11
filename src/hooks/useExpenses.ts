@@ -4,9 +4,9 @@ import { fetchAllExpenseData } from "@/services/expenseService";
 import type { ExpenseFormData } from "@/components/ExpenseForm";
 import { supabase } from "@/integrations/supabase/client";
 
-interface AddExpenseParams {
+interface AddLineItemParams {
   formData: ExpenseFormData;
-  contactId: string;
+  reportId: string;
   receiptFileData?: string;
   receiptFileName?: string;
 }
@@ -30,29 +30,40 @@ export function useExpenses(email?: string) {
       .finally(() => setIsLoading(false));
   }, [email]);
 
-  const addExpense = useCallback(async (params: AddExpenseParams) => {
+  const createReport = useCallback(async (contactId: string): Promise<string> => {
+    const { data, error } = await supabase.functions.invoke("create-expense-report", {
+      body: { contactId },
+    });
+
+    if (error) throw new Error(error.message || "Failed to create expense report");
+    if (data?.error) throw new Error(data.error);
+    if (!data?.reportId) throw new Error("No report ID returned");
+
+    console.log("Expense report created:", data.reportId);
+    return data.reportId;
+  }, []);
+
+  const addLineItem = useCallback(async (params: AddLineItemParams) => {
     setIsSubmitting(true);
     try {
-      const { data, error } = await supabase.functions.invoke("submit-expense", {
+      const { data, error } = await supabase.functions.invoke("add-line-item", {
         body: {
-          contactId: params.contactId,
+          reportId: params.reportId,
           amount: params.formData.amount,
           vendor: params.formData.vendor,
           category: params.formData.category,
           description: params.formData.description,
           date: params.formData.date,
-          receiptFileData: params.receiptFileData,
-          receiptFileName: params.receiptFileName,
         },
       });
 
-      if (error) throw new Error(error.message || "Failed to submit expense");
+      if (error) throw new Error(error.message || "Failed to add line item");
       if (data?.error) throw new Error(data.error);
 
-      console.log("Expense submitted:", { reportId: data?.reportId, lineItemId: data?.lineItemId });
+      console.log("Line item added:", data?.lineItemId);
 
       const newReport: ExpenseReport = {
-        id: data?.reportId || Date.now().toString(),
+        id: params.reportId,
         name: "New Report",
         status: "pending",
         amount: parseFloat(params.formData.amount).toFixed(2),
@@ -63,7 +74,7 @@ export function useExpenses(email?: string) {
           amount: parseFloat(params.formData.amount).toFixed(2),
           date: params.formData.date,
           description: params.formData.vendor,
-          reportId: data?.reportId || "",
+          reportId: params.reportId,
         }],
       };
 
@@ -86,5 +97,5 @@ export function useExpenses(email?: string) {
     .filter((e) => e.status === "reimbursed")
     .reduce((sum, e) => sum + parseFloat(e.amount), 0);
 
-  return { expenses, addExpense, isSubmitting, isLoading, error, totalPending, totalApproved, totalReimbursed };
+  return { expenses, createReport, addLineItem, isSubmitting, isLoading, error, totalPending, totalApproved, totalReimbursed };
 }
