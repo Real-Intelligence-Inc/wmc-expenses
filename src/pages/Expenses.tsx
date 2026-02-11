@@ -15,7 +15,7 @@ const Expenses = () => {
 
   return (
     <div className="px-4 pt-6 pb-4 max-w-lg mx-auto space-y-4">
-      <h1 className="text-2xl font-display font-bold text-foreground">All Expenses</h1>
+      <h1 className="text-2xl font-display font-bold text-foreground">All Expense Reports</h1>
 
       <Tabs defaultValue="all">
         <TabsList className="w-full">
