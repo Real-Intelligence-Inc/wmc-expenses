@@ -32,17 +32,16 @@ export function useExpenses(email?: string) {
       .finally(() => setIsLoading(false));
   }, [email]);
 
-  const createReport = useCallback(async (contactId: string): Promise<string> => {
+  const createReport = useCallback(async (contactId: string): Promise<string | null> => {
     const { data, error } = await supabase.functions.invoke("create-expense-report", {
       body: { contactId },
     });
 
     if (error) throw new Error(error.message || "Failed to create expense report");
     if (data?.error) throw new Error(data.error);
-    if (!data?.reportId) throw new Error("No report ID returned");
 
-    console.log("Expense report created:", data.reportId);
-    return data.reportId;
+    console.log("Expense report created:", data.reportId || "(ID pending)");
+    return data.reportId || null;
   }, []);
 
   const addLineItem = useCallback(async (params: AddLineItemParams) => {

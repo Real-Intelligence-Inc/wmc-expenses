@@ -38,22 +38,19 @@ serve(async (req) => {
     const responseText = await response.text();
     console.log("w2x response:", response.status, responseText);
 
-    // A 302 redirect means success — the Location header or response body may contain the ID
+    // A 302 redirect means success — try to extract ID but don't fail if missing
     if (response.status === 302 || response.status === 301) {
       const location = response.headers.get("Location") || "";
       console.log("Redirect location:", location);
-      // Try to extract ID from location or response body
       const reportId = extractSalesforceId(location) || extractSalesforceId(responseText);
-      if (reportId) {
-        console.log("Expense report created (from redirect):", reportId);
-        return new Response(
-          JSON.stringify({ success: true, reportId }),
-          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
+      console.log("Extracted report ID:", reportId || "(none - will resolve client-side)");
+      return new Response(
+        JSON.stringify({ success: true, reportId: reportId || null }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
-    if (!response.ok && response.status !== 302 && response.status !== 301) {
+    if (!response.ok) {
       throw new Error(`HTTP error [${response.status}]: ${responseText}`);
     }
 
@@ -62,9 +59,10 @@ serve(async (req) => {
     }
 
     const reportId = extractSalesforceId(responseText);
-    if (!reportId) {
-      throw new Error(`Could not extract report ID from: ${responseText}`);
-    }
+    return new Response(
+      JSON.stringify({ success: true, reportId: reportId || null }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
 
     console.log("Expense report created:", reportId);
 

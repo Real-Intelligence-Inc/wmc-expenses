@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import ReceiptCapture from "@/components/ReceiptCapture";
@@ -6,6 +6,7 @@ import ExpenseForm, { type ExpenseFormData } from "@/components/ExpenseForm";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllExpenseData } from "@/services/expenseService";
 import { Loader2 } from "lucide-react";
 import { fetchTasks, type ProjectTask } from "@/services/taskService";
 import {
@@ -43,7 +44,7 @@ const Capture = () => {
   }, [user?.email]);
 
   const pendingReports = useMemo(
-    () => expenses.filter((e) => e.status === "pending"),
+    () => expenses.filter((e) => e.status === "pending" || e.status === "submitted"),
     [expenses]
   );
 
@@ -56,12 +57,27 @@ const Capture = () => {
   }, [isLoading, pendingReports, reportId]);
 
   const handleCreateNew = async () => {
-    if (!user?.contactId) return;
+    if (!user?.contactId || !user?.email) return;
     setIsCreatingReport(true);
     try {
       const id = await createReport(user.contactId);
-      setReportId(id);
-      toast.success("New expense report created");
+      if (id) {
+        setReportId(id);
+        toast.success("New expense report created");
+      } else {
+        // ID not returned by w2x — re-fetch to find the new report
+        toast.info("Report created! Finding it…");
+        const refreshed = await fetchAllExpenseData(user.email);
+        const newest = refreshed
+          .filter((e) => e.status === "pending" || e.status === "submitted")
+          .sort((a, b) => b.date.localeCompare(a.date))[0];
+        if (newest) {
+          setReportId(newest.id);
+          toast.success("Expense report ready");
+        } else {
+          toast.warning("Report created but could not be found. Please refresh.");
+        }
+      }
     } catch (err) {
       console.error("Failed to create expense report:", err);
       const msg = err instanceof Error ? err.message : "Failed to create expense report";
