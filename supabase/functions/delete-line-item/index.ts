@@ -20,9 +20,8 @@ serve(async (req) => {
 
     const form = new FormData();
     form.append("retURL", "https://wmc-expenses.lovable.app/");
-    form.append("sObj", "MPM4_BASE__Milestone1_Expense__c");
+    form.append("action", "delete");
     form.append("Id", lineItemId);
-    form.append("_delete", "1");
 
     const response = await fetch(W2X_ENDPOINT, {
       method: "POST",
