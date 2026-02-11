@@ -11,6 +11,7 @@ import Capture from "@/pages/Capture";
 import Expenses from "@/pages/Expenses";
 import SettingsPage from "@/pages/SettingsPage";
 import Login from "@/pages/Login";
+import UserGuide from "@/pages/UserGuide";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -34,6 +35,7 @@ const App = () => (
                       <Route path="/capture" element={<Capture />} />
                       <Route path="/expenses" element={<Expenses />} />
                       <Route path="/settings" element={<SettingsPage />} />
+                      <Route path="/guide" element={<UserGuide />} />
                       <Route path="*" element={<NotFound />} />
                     </Routes>
                   </MobileLayout>

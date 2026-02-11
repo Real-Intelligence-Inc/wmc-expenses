@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ExternalLink, FolderOpen, Globe, User, LogOut } from "lucide-react";
+import { ExternalLink, FolderOpen, Globe, User, LogOut, BookOpen } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -135,6 +135,11 @@ const SettingsPage = () => {
 
       <Button onClick={handleSave} className="w-full" size="lg">
         Save Settings
+      </Button>
+
+      <Button variant="outline" className="w-full" size="lg" onClick={() => navigate("/guide")}>
+        <BookOpen className="h-4 w-4 mr-2" />
+        User Guide
       </Button>
     </div>
   );
