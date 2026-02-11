@@ -16,13 +16,17 @@ const statusConfig = {
   reimbursed: { icon: Banknote, label: "Reimbursed", className: "bg-success/10 text-success border-success/20" },
 };
 
-const sfdcStatuses = [
+// Only "Not Submitted" and "Submitted" are user-selectable; others are read-only
+const editableStatuses = [
   { value: "Not Submitted", label: "Not Submitted" },
   { value: "Submitted", label: "Submitted" },
-  { value: "Approved", label: "Approved" },
-  { value: "Reimbersed", label: "Reimbursed" },
-  { value: "Not Approved", label: "Not Approved" },
 ];
+
+const readOnlyStatusLabels: Record<string, string> = {
+  "Approved": "Approved",
+  "Reimbersed": "Reimbursed",
+  "Not Approved": "Not Approved",
+};
 
 // Map internal status back to SFDC picklist value for default
 function internalToSfdc(status: ExpenseReport["status"]): string {
@@ -30,7 +34,8 @@ function internalToSfdc(status: ExpenseReport["status"]): string {
     case "approved": return "Approved";
     case "reimbursed": return "Reimbersed";
     case "rejected": return "Not Approved";
-    default: return "Submitted";
+    case "pending": return "Not Submitted";
+    default: return "Not Submitted";
   }
 }
 
@@ -103,28 +108,42 @@ const ExpenseCard = ({ expense, onDeleteLineItem, onUpdateStatus }: ExpenseCardP
             <AccordionContent className="px-4 pb-3">
               <div className="border-t pt-2 space-y-2">
                 {/* Status update */}
-                {onUpdateStatus && (
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xs font-medium text-muted-foreground">Status:</span>
-                    <Select
-                      defaultValue={internalToSfdc(expense.status)}
-                      onValueChange={handleStatusChange}
-                      disabled={updatingStatus}
-                    >
-                      <SelectTrigger className="h-7 text-xs w-40">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {sfdcStatuses.map((s) => (
-                          <SelectItem key={s.value} value={s.value} className="text-xs">
-                            {s.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {updatingStatus && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-                  </div>
-                )}
+                {onUpdateStatus && (() => {
+                  const currentSfdc = internalToSfdc(expense.status);
+                  const isReadOnly = currentSfdc in readOnlyStatusLabels;
+                  if (isReadOnly) {
+                    return (
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-xs font-medium text-muted-foreground">Status:</span>
+                        <Badge variant="outline" className={cn("text-xs", status.className)}>
+                          {readOnlyStatusLabels[currentSfdc] || currentSfdc}
+                        </Badge>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-xs font-medium text-muted-foreground">Status:</span>
+                      <Select
+                        defaultValue={currentSfdc}
+                        onValueChange={handleStatusChange}
+                        disabled={updatingStatus}
+                      >
+                        <SelectTrigger className="h-7 text-xs w-40">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {editableStatuses.map((s) => (
+                            <SelectItem key={s.value} value={s.value} className="text-xs">
+                              {s.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {updatingStatus && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+                    </div>
+                  );
+                })()}
 
                 {hasLineItems ? (
                   expense.lineItems.map((item) => (
