@@ -10,7 +10,8 @@ import { toast } from "sonner";
 import type { ExpenseReport } from "@/services/expenseService";
 
 const statusConfig = {
-  pending: { icon: Clock, label: "Pending", className: "bg-warning/10 text-warning border-warning/20" },
+  pending: { icon: Clock, label: "Not Submitted", className: "bg-warning/10 text-warning border-warning/20" },
+  submitted: { icon: Clock, label: "Submitted", className: "bg-warning/10 text-warning border-warning/20" },
   approved: { icon: CheckCircle2, label: "Approved", className: "bg-success/10 text-success border-success/20" },
   rejected: { icon: XCircle, label: "Rejected", className: "bg-destructive/10 text-destructive border-destructive/20" },
   reimbursed: { icon: Banknote, label: "Reimbursed", className: "bg-success/10 text-success border-success/20" },
@@ -34,6 +35,7 @@ function internalToSfdc(status: ExpenseReport["status"]): string {
     case "approved": return "Approved";
     case "reimbursed": return "Reimbersed";
     case "rejected": return "Not Approved";
+    case "submitted": return "Submitted";
     case "pending": return "Not Submitted";
     default: return "Not Submitted";
   }
@@ -111,7 +113,7 @@ const ExpenseCard = ({ expense, onDeleteLineItem, onUpdateStatus }: ExpenseCardP
                     return (
                       <div className="flex items-center gap-1 mt-1">
                         <Select
-                          defaultValue={currentSfdc}
+                          value={currentSfdc}
                           onValueChange={handleStatusChange}
                           disabled={updatingStatus}
                         >

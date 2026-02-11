@@ -115,7 +115,7 @@ export function useExpenses(email?: string) {
   }, []);
 
   const totalPending = expenses
-    .filter((e) => e.status === "pending")
+    .filter((e) => e.status === "pending" || e.status === "submitted")
     .reduce((sum, e) => sum + parseFloat(e.amount), 0);
 
   const totalApproved = expenses
@@ -154,7 +154,7 @@ export function useExpenses(email?: string) {
     // Map SFDC picklist to internal status
     const statusMap: Record<string, ExpenseReport["status"]> = {
       "Not Submitted": "pending",
-      "Submitted": "pending",
+      "Submitted": "submitted",
       "Approved": "approved",
       "Reimbersed": "reimbursed",
       "Not Approved": "rejected",
