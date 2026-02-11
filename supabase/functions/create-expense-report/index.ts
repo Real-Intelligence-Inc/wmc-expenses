@@ -23,22 +23,38 @@ serve(async (req) => {
 
     console.log("Creating expense report for contact:", contactId);
 
-    // Minimal payload – only the submitter
-    const form = new URLSearchParams();
-    form.append("sObj", "Expense_Report__c");
+    // Use FormData for multipart/form-data encoding (matches the working HTML form)
+    const form = new FormData();
     form.append("retURL", "https://worldmotoclash.com");
+    form.append("sObj", "Expense_Report__c");
     form.append("ID_Submitter__c", contactId);
 
     const response = await fetch(W2X_ENDPOINT, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: form.toString(),
+      // Don't set Content-Type header — fetch sets it automatically with boundary for FormData
+      body: form,
+      redirect: "manual", // Don't follow redirect to retURL
     });
 
     const responseText = await response.text();
     console.log("w2x response:", response.status, responseText);
 
-    if (!response.ok) {
+    // A 302 redirect means success — the Location header or response body may contain the ID
+    if (response.status === 302 || response.status === 301) {
+      const location = response.headers.get("Location") || "";
+      console.log("Redirect location:", location);
+      // Try to extract ID from location or response body
+      const reportId = extractSalesforceId(location) || extractSalesforceId(responseText);
+      if (reportId) {
+        console.log("Expense report created (from redirect):", reportId);
+        return new Response(
+          JSON.stringify({ success: true, reportId }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
+    if (!response.ok && response.status !== 302 && response.status !== 301) {
       throw new Error(`HTTP error [${response.status}]: ${responseText}`);
     }
 
