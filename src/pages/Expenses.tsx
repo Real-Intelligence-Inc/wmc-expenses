@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const Expenses = () => {
   const { user } = useAuth();
-  const { expenses, isLoading, error } = useExpenses(user?.email);
+  const { expenses, isLoading, error, deleteLineItem, updateReportStatus } = useExpenses(user?.email);
 
   const filterExpenses = (status?: string) =>
     status ? expenses.filter((e) => e.status === status) : expenses;
@@ -40,7 +40,7 @@ const Expenses = () => {
               </p>
             ) : (
               filterExpenses(tab === "all" ? undefined : tab).map((expense) => (
-                <ExpenseCard key={expense.id} expense={expense} />
+                <ExpenseCard key={expense.id} expense={expense} onDeleteLineItem={deleteLineItem} onUpdateStatus={updateReportStatus} />
               ))
             )}
           </TabsContent>
