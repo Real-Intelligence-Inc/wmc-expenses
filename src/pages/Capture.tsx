@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllExpenseData } from "@/services/expenseService";
 import { Loader2 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { fetchTasks, type ProjectTask } from "@/services/taskService";
 import {
   Select,
@@ -25,6 +26,8 @@ const Capture = () => {
 
   const [reportId, setReportId] = useState<string | null>(null);
   const [isCreatingReport, setIsCreatingReport] = useState(false);
+  const [showNewReportForm, setShowNewReportForm] = useState(false);
+  const [reportDescription, setReportDescription] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
@@ -58,9 +61,10 @@ const Capture = () => {
 
   const handleCreateNew = async () => {
     if (!user?.contactId || !user?.email) return;
+    if (!reportDescription.trim()) return;
     setIsCreatingReport(true);
     try {
-      const id = await createReport(user.contactId);
+      const id = await createReport(user.contactId, reportDescription.trim());
       if (id) {
         setReportId(id);
         toast.success("New expense report created");
@@ -84,6 +88,8 @@ const Capture = () => {
       toast.error(msg);
     } finally {
       setIsCreatingReport(false);
+      setShowNewReportForm(false);
+      setReportDescription("");
     }
   };
 
@@ -193,16 +199,46 @@ const Capture = () => {
         {pendingReports.length === 0 && !reportId ? (
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">No open expense reports found.</p>
-            <Button onClick={handleCreateNew} disabled={isCreatingReport} size="sm">
-              {isCreatingReport ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                  Creating…
-                </>
-              ) : (
-                "Create New Report"
-              )}
-            </Button>
+            {showNewReportForm ? (
+              <div className="space-y-2">
+                <Textarea
+                  placeholder="Report description (required)"
+                  maxLength={255}
+                  value={reportDescription}
+                  onChange={(e) => setReportDescription(e.target.value)}
+                  className="min-h-[60px]"
+                />
+                <p className="text-xs text-muted-foreground text-right">{reportDescription.length}/255</p>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleCreateNew}
+                    disabled={isCreatingReport || !reportDescription.trim()}
+                    size="sm"
+                  >
+                    {isCreatingReport ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                        Creating…
+                      </>
+                    ) : (
+                      "Create"
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => { setShowNewReportForm(false); setReportDescription(""); }}
+                    disabled={isCreatingReport}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button onClick={() => setShowNewReportForm(true)} size="sm">
+                Create New Report
+              </Button>
+            )}
           </div>
         ) : pendingReports.length === 1 ? (
           <p className="text-sm text-muted-foreground">

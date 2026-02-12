@@ -32,9 +32,9 @@ export function useExpenses(email?: string) {
       .finally(() => setIsLoading(false));
   }, [email]);
 
-  const createReport = useCallback(async (contactId: string): Promise<string | null> => {
+  const createReport = useCallback(async (contactId: string, description: string): Promise<string | null> => {
     const { data, error } = await supabase.functions.invoke("create-expense-report", {
-      body: { contactId },
+      body: { contactId, description },
     });
 
     if (error) throw new Error(error.message || "Failed to create expense report");
