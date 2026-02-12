@@ -242,7 +242,11 @@ const Capture = () => {
           </div>
         ) : (
           <div className="space-y-2">
-            {pendingReports.length === 1 ? (
+            {pendingReports.length === 0 && reportId ? (
+              <p className="text-sm text-muted-foreground">
+                New report selected — ready to add expenses.
+              </p>
+            ) : pendingReports.length === 1 ? (
               <p className="text-sm text-muted-foreground">
                 Using: <span className="font-medium text-foreground">{pendingReports[0].name}</span>
               </p>
