@@ -94,6 +94,9 @@ const ExpenseCard = ({ expense, onDeleteLineItem, onUpdateStatus }: ExpenseCardP
                   </div>
                   <div className="min-w-0 text-left">
                     <p className="font-semibold text-foreground truncate">{expense.name}</p>
+                    {expense.description && (
+                      <p className="text-xs text-muted-foreground truncate">{expense.description}</p>
+                    )}
                     <p className="text-xs text-muted-foreground">{expense.date}</p>
                   </div>
                 </div>
