@@ -18,7 +18,7 @@ serve(async (req) => {
   }
 
   try {
-    const { contactId } = await req.json();
+    const { contactId, description } = await req.json();
     if (!contactId) throw new Error("Contact ID is required");
 
     console.log("Creating expense report for contact:", contactId);
@@ -27,6 +27,7 @@ serve(async (req) => {
     form.append("retURL", "https://wmc-expenses.lovable.app/");
     form.append("sObj", "Expense_Report__c");
     form.append("ID_Submitter__c", contactId);
+    form.append("string_Description__c", (description || "").substring(0, 255));
 
     const response = await fetch(W2X_ENDPOINT, {
       method: "POST",
@@ -59,15 +60,9 @@ serve(async (req) => {
     }
 
     const reportId = extractSalesforceId(responseText);
+    console.log("Expense report created:", reportId);
     return new Response(
       JSON.stringify({ success: true, reportId: reportId || null }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-
-    console.log("Expense report created:", reportId);
-
-    return new Response(
-      JSON.stringify({ success: true, reportId }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: unknown) {
