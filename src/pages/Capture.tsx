@@ -240,23 +240,67 @@ const Capture = () => {
               </Button>
             )}
           </div>
-        ) : pendingReports.length === 1 ? (
-          <p className="text-sm text-muted-foreground">
-            Using: <span className="font-medium text-foreground">{pendingReports[0].name}</span>
-          </p>
         ) : (
-          <Select value={reportId ?? undefined} onValueChange={setReportId}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select an expense report" />
-            </SelectTrigger>
-            <SelectContent>
-              {pendingReports.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="space-y-2">
+            {pendingReports.length === 1 ? (
+              <p className="text-sm text-muted-foreground">
+                Using: <span className="font-medium text-foreground">{pendingReports[0].name}</span>
+              </p>
+            ) : (
+              <Select value={reportId ?? undefined} onValueChange={setReportId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select an expense report" />
+                </SelectTrigger>
+                <SelectContent>
+                  {pendingReports.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {showNewReportForm ? (
+              <div className="space-y-2">
+                <Textarea
+                  placeholder="Report description (required)"
+                  maxLength={255}
+                  value={reportDescription}
+                  onChange={(e) => setReportDescription(e.target.value)}
+                  className="min-h-[60px]"
+                />
+                <p className="text-xs text-muted-foreground text-right">{reportDescription.length}/255</p>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleCreateNew}
+                    disabled={isCreatingReport || !reportDescription.trim()}
+                    size="sm"
+                  >
+                    {isCreatingReport ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                        Creating…
+                      </>
+                    ) : (
+                      "Create"
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => { setShowNewReportForm(false); setReportDescription(""); }}
+                    disabled={isCreatingReport}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => setShowNewReportForm(true)}>
+                Create New Report
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
