@@ -198,47 +198,29 @@ const Capture = () => {
         <label className="text-sm font-medium text-foreground">Expense Report</label>
         {pendingReports.length === 0 && !reportId ? (
           <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">No open expense reports found.</p>
-            {showNewReportForm ? (
-              <div className="space-y-2">
-                <Textarea
-                  placeholder="Report description (required)"
-                  maxLength={255}
-                  value={reportDescription}
-                  onChange={(e) => setReportDescription(e.target.value)}
-                  className="min-h-[60px]"
-                />
-                <p className="text-xs text-muted-foreground text-right">{reportDescription.length}/255</p>
-                <div className="flex gap-2">
-                  <Button
-                    onClick={handleCreateNew}
-                    disabled={isCreatingReport || !reportDescription.trim()}
-                    size="sm"
-                  >
-                    {isCreatingReport ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                        Creating…
-                      </>
-                    ) : (
-                      "Create"
-                    )}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => { setShowNewReportForm(false); setReportDescription(""); }}
-                    disabled={isCreatingReport}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <Button onClick={() => setShowNewReportForm(true)} size="sm">
-                Create New Report
-              </Button>
-            )}
+            <p className="text-sm text-muted-foreground">No open expense reports found. Create one to get started.</p>
+            <Textarea
+              placeholder="Report description (required)"
+              maxLength={255}
+              value={reportDescription}
+              onChange={(e) => setReportDescription(e.target.value)}
+              className="min-h-[60px]"
+            />
+            <p className="text-xs text-muted-foreground text-right">{reportDescription.length}/255</p>
+            <Button
+              onClick={handleCreateNew}
+              disabled={isCreatingReport || !reportDescription.trim()}
+              size="sm"
+            >
+              {isCreatingReport ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                  Creating…
+                </>
+              ) : (
+                "Create Report"
+              )}
+            </Button>
           </div>
         ) : (
           <div className="space-y-2">
