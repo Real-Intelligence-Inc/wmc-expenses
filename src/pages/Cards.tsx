@@ -340,6 +340,8 @@ const Cards = () => {
                 <>
                   <Loader2 className="h-4 w-4 animate-spin mr-1" /> Saving…
                 </>
+              ) : selectedMatch ? (
+                `Link to ${selectedMatch.recordType === "lead" ? "Lead" : "Contact"}`
               ) : (
                 `Create ${recordType === "lead" ? "Lead" : "Contact"}`
               )}
@@ -351,6 +353,8 @@ const Cards = () => {
                 setCard(emptyCard);
                 setFileBase64(null);
                 setFile(null);
+                setMatches([]);
+                setSelectedMatchId(null);
               }}
               disabled={isSaving}
             >
