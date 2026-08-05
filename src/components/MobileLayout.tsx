@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Home, Camera, FileText, Settings } from "lucide-react";
+import { Home, Camera, FileText, IdCard, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MobileLayoutProps {
@@ -10,6 +10,7 @@ interface MobileLayoutProps {
 const navItems = [
   { path: "/", icon: Home, label: "Home" },
   { path: "/capture", icon: Camera, label: "Capture" },
+  { path: "/cards", icon: IdCard, label: "Cards" },
   { path: "/expenses", icon: FileText, label: "Expenses" },
   { path: "/settings", icon: Settings, label: "Settings" },
 ];
