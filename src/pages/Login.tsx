@@ -55,7 +55,7 @@ const Login = () => {
 
       {/* Title */}
       <h1 className="text-3xl font-bold text-foreground mb-2 tracking-wide">
-        WMC EXPENSES
+        WMC BUSINESS CARDS AND EXPENSES
       </h1>
       <p className="text-muted-foreground mb-8 text-lg">
         Sign in with your WMC member email
