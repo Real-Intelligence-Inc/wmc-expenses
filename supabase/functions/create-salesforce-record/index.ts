@@ -7,9 +7,7 @@ const corsHeaders = {
 
 const W2X_ENDPOINT = "https://realintelligence.com/customers/expos/00D5e000000HEcP/exhibitors/engine/w2x-engine.php";
 const RET_URL = "https://wmc-expenses.lovable.app/";
-// Optional XML endpoint for looking up existing Accounts (set as a secret when available)
-const ACCOUNTS_LOOKUP_URL = Deno.env.get("SF_ACCOUNTS_LOOKUP_URL");
-const ORG_ID = "00D5e000000HEcP";
+const SF_GATEWAY_URL = "https://connector-gateway.lovable.dev/salesforce";
 
 interface CardData {
   firstName?: string;
@@ -60,19 +58,44 @@ async function postW2x(form: URLSearchParams, label: string): Promise<string | n
   return extractSalesforceId(responseText);
 }
 
+// Escape a value for safe use inside a SOQL string literal
+function soqlEscape(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
+
 async function findAccountByName(company: string): Promise<{ id: string; name: string } | null> {
-  if (!ACCOUNTS_LOOKUP_URL || !company.trim()) return null;
+  const name = company.trim();
+  if (!name) return null;
+
+  const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
+  const salesforceApiKey = Deno.env.get("SALESFORCE_API_KEY");
+  if (!lovableApiKey || !salesforceApiKey) {
+    console.warn("Salesforce connector secrets missing — skipping Account lookup");
+    return null;
+  }
+
+  const escaped = soqlEscape(name);
+  const soql =
+    `SELECT Id, Name FROM Account WHERE Name = '${escaped}' OR Name LIKE '${escaped}%' ` +
+    `ORDER BY CreatedDate DESC LIMIT 1`;
+
   try {
-    const url = `${ACCOUNTS_LOOKUP_URL}?orgId=${ORG_ID}&sandbox=False&name=${encodeURIComponent(company.trim())}`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const xml = await res.text();
-    const idMatch = xml.match(/<id>([^<]+)<\/id>/i);
-    const nameMatch = xml.match(/<name>([^<]+)<\/name>/i);
-    if (!idMatch) return null;
-    return { id: idMatch[1].trim(), name: (nameMatch?.[1] || company).trim() };
+    const res = await fetch(`${SF_GATEWAY_URL}/query?q=${encodeURIComponent(soql)}`, {
+      headers: {
+        Authorization: `Bearer ${lovableApiKey}`,
+        "X-Connection-Api-Key": salesforceApiKey,
+      },
+    });
+    if (!res.ok) {
+      console.error(`Account lookup failed [${res.status}]: ${await res.text()}`);
+      return null;
+    }
+    const data = await res.json();
+    const record = data?.records?.[0];
+    if (!record?.Id) return null;
+    return { id: record.Id, name: record.Name || name };
   } catch (err) {
-    console.warn("Account lookup failed (continuing):", err);
+    console.warn("Account lookup error (continuing):", err);
     return null;
   }
 }
