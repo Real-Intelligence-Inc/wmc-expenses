@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.create-salesforce-record]
 verify_jwt = false
+
+[functions.find-salesforce-match]
+verify_jwt = false

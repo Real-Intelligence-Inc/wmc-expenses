@@ -63,6 +63,97 @@ function soqlEscape(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
+function sfHeaders() {
+  const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
+  const salesforceApiKey = Deno.env.get("SALESFORCE_API_KEY");
+  if (!lovableApiKey || !salesforceApiKey) {
+    throw new Error("Salesforce connector is not configured");
+  }
+  return {
+    Authorization: `Bearer ${lovableApiKey}`,
+    "X-Connection-Api-Key": salesforceApiKey,
+  };
+}
+
+const LEAD_FIELD_MAP: Record<string, keyof CardData> = {
+  FirstName: "firstName",
+  LastName: "lastName",
+  Title: "title",
+  Company: "company",
+  Email: "email",
+  Phone: "phone",
+  MobilePhone: "mobile",
+  Website: "website",
+  Street: "street",
+  City: "city",
+  State: "state",
+  PostalCode: "postalCode",
+  Country: "country",
+};
+
+const CONTACT_FIELD_MAP: Record<string, keyof CardData> = {
+  FirstName: "firstName",
+  LastName: "lastName",
+  Title: "title",
+  Email: "email",
+  Phone: "phone",
+  MobilePhone: "mobile",
+  MailingStreet: "street",
+  MailingCity: "city",
+  MailingState: "state",
+  MailingPostalCode: "postalCode",
+  MailingCountry: "country",
+};
+
+// Link a card to an existing Lead/Contact: fill in blank fields and append notes.
+async function updateExistingRecord(
+  recordType: "lead" | "contact",
+  recordId: string,
+  card: CardData,
+  description: string,
+) {
+  const sObject = recordType === "lead" ? "Lead" : "Contact";
+  const fieldMap = recordType === "lead" ? LEAD_FIELD_MAP : CONTACT_FIELD_MAP;
+  const fieldNames = [...Object.keys(fieldMap), "Description"];
+
+  const getRes = await fetch(
+    `${SF_GATEWAY_URL}/sobjects/${sObject}/${recordId}?fields=${fieldNames.join(",")}`,
+    { headers: sfHeaders() },
+  );
+  const getText = await getRes.text();
+  if (!getRes.ok) throw new Error(`Could not load ${sObject} [${getRes.status}]: ${getText}`);
+  const current = JSON.parse(getText);
+
+  const payload: Record<string, string> = {};
+  for (const [sfField, cardKey] of Object.entries(fieldMap)) {
+    const value = (card[cardKey] || "").trim();
+    const existing = (current?.[sfField] ?? "").toString().trim();
+    if (value && !existing) payload[sfField] = value;
+  }
+
+  if (description) {
+    const existingDescription = (current?.Description ?? "").toString().trim();
+    payload.Description = existingDescription
+      ? `${existingDescription}\n\n${description}`.substring(0, 30000)
+      : description;
+  }
+
+  const updatedFields = Object.keys(payload);
+  if (updatedFields.length > 0) {
+    const patchRes = await fetch(`${SF_GATEWAY_URL}/sobjects/${sObject}/${recordId}`, {
+      method: "PATCH",
+      headers: { ...sfHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!patchRes.ok) {
+      const errText = await patchRes.text();
+      throw new Error(`Could not update ${sObject} [${patchRes.status}]: ${errText}`);
+    }
+  }
+
+  return { name: current?.Name as string | undefined, updatedFields };
+}
+
 async function findAccountByName(company: string): Promise<{ id: string; name: string } | null> {
   const name = company.trim();
   if (!name) return null;
@@ -111,6 +202,7 @@ serve(async (req) => {
     const card: CardData = body.card || {};
     const receiptUrl: string | undefined = body.cardImageUrl;
     const accountIdInput: string | undefined = body.accountId;
+    const existingRecordId: string | undefined = body.existingRecordId;
 
     const lastName = (card.lastName || "").trim() || (card.firstName || "").trim() || "Unknown";
     const company = (card.company || "").trim();
@@ -118,6 +210,27 @@ serve(async (req) => {
     const description = [card.notes, receiptUrl ? `Business card: ${receiptUrl}` : ""]
       .filter(Boolean)
       .join("\n");
+
+    // Link to an existing Lead/Contact instead of creating a new record
+    if (existingRecordId) {
+      const { name, updatedFields } = await updateExistingRecord(
+        recordType,
+        existingRecordId,
+        card,
+        description,
+      );
+      return new Response(
+        JSON.stringify({
+          success: true,
+          recordType,
+          recordId: existingRecordId,
+          linkedToExisting: true,
+          existingName: name,
+          updatedFields,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     if (recordType === "lead") {
       const form = new URLSearchParams();

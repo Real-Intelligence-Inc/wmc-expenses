@@ -19,6 +19,16 @@ export interface BusinessCardData {
 
 export type RecordType = "lead" | "contact";
 
+export interface SalesforceMatch {
+  recordType: RecordType;
+  recordId: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  company?: string;
+  matchedOn: "email" | "phone";
+}
+
 export interface ScannedCard {
   localId: string;
   card: BusinessCardData;
@@ -26,6 +36,7 @@ export interface ScannedCard {
   recordId: string | null;
   accountName?: string;
   accountCreated?: boolean;
+  linkedToExisting?: boolean;
   cardImageUrl?: string;
   createdAt: string;
 }
@@ -79,11 +90,38 @@ export async function uploadCardImage(params: {
   return data?.webViewLink || undefined;
 }
 
+export async function findSalesforceMatches(card: {
+  email?: string;
+  phone?: string;
+  mobile?: string;
+}): Promise<SalesforceMatch[]> {
+  const { data, error } = await supabase.functions.invoke("find-salesforce-match", {
+    body: { email: card.email, phone: card.phone, mobile: card.mobile },
+  });
+  if (error) {
+    console.warn("Salesforce match lookup failed (continuing):", error.message);
+    return [];
+  }
+  if (data?.error) {
+    console.warn("Salesforce match lookup failed (continuing):", data.error);
+    return [];
+  }
+  return (data?.matches ?? []) as SalesforceMatch[];
+}
+
 export async function createSalesforceRecord(params: {
   recordType: RecordType;
   card: BusinessCardData;
   cardImageUrl?: string;
-}): Promise<{ recordId: string | null; accountName?: string; accountCreated?: boolean }> {
+  existingRecordId?: string;
+}): Promise<{
+  recordId: string | null;
+  accountName?: string;
+  accountCreated?: boolean;
+  linkedToExisting?: boolean;
+  existingName?: string;
+  updatedFields?: string[];
+}> {
   const { data, error } = await supabase.functions.invoke("create-salesforce-record", {
     body: params,
   });
@@ -93,6 +131,9 @@ export async function createSalesforceRecord(params: {
     recordId: data?.recordId ?? null,
     accountName: data?.accountName,
     accountCreated: data?.accountCreated,
+    linkedToExisting: data?.linkedToExisting,
+    existingName: data?.existingName,
+    updatedFields: data?.updatedFields,
   };
 }
 
