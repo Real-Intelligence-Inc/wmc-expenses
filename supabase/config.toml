@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.add-line-item]
 verify_jwt = false
+
+[functions.process-business-card]
+verify_jwt = false
+
+[functions.create-salesforce-record]
+verify_jwt = false

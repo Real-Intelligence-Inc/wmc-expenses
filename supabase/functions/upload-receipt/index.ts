@@ -174,7 +174,7 @@ serve(async (req) => {
   }
 
   try {
-    const { userName, fileName, mimeType, fileData } = await req.json();
+    const { userName, fileName, mimeType, fileData, subFolder } = await req.json();
 
     if (!userName) throw new Error("userName is required");
     if (!fileName) throw new Error("fileName is required");
@@ -189,7 +189,12 @@ serve(async (req) => {
     const accessToken = await getAccessToken(saKey);
 
     console.log("Finding/creating folder for:", userName);
-    const folderId = await findOrCreateFolder(accessToken, userName, PARENT_FOLDER_ID);
+    let folderId = await findOrCreateFolder(accessToken, userName, PARENT_FOLDER_ID);
+
+    if (typeof subFolder === "string" && subFolder.trim()) {
+      console.log("Finding/creating subfolder:", subFolder);
+      folderId = await findOrCreateFolder(accessToken, subFolder.trim(), folderId);
+    }
 
     console.log("Uploading file:", fileName);
     const result = await uploadFile(accessToken, folderId, fileName, mimeType || "image/jpeg", fileData);

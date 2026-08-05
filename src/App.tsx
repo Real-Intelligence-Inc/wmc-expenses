@@ -8,6 +8,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import MobileLayout from "@/components/MobileLayout";
 import Dashboard from "@/pages/Dashboard";
 import Capture from "@/pages/Capture";
+import Cards from "@/pages/Cards";
 import Expenses from "@/pages/Expenses";
 import SettingsPage from "@/pages/SettingsPage";
 import Login from "@/pages/Login";
@@ -33,6 +34,7 @@ const App = () => (
                     <Routes>
                       <Route path="/" element={<Dashboard />} />
                       <Route path="/capture" element={<Capture />} />
+                      <Route path="/cards" element={<Cards />} />
                       <Route path="/expenses" element={<Expenses />} />
                       <Route path="/settings" element={<SettingsPage />} />
                       <Route path="/guide" element={<UserGuide />} />
