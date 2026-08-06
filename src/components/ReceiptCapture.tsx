@@ -20,7 +20,13 @@ const formatFileSize = (bytes: number): string => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-const ReceiptCapture = ({ onImageCaptured, isProcessing, cameraLabel = "Camera" }: ReceiptCaptureProps) => {
+const ReceiptCapture = ({ 
+  onImageCaptured, 
+  isProcessing, 
+  cameraLabel = "Camera",
+  title = "Capture Receipt",
+  processingLabel = "Scanning receipt…"
+}: ReceiptCaptureProps) => {
   const [preview, setPreview] = useState<string | null>(null);
   const [fileType, setFileType] = useState<FileType>("image");
   const [fileName, setFileName] = useState<string>("");
