@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, IdCard, Building2, UserPlus, Link2, Search } from "lucide-react";
+import { Loader2, IdCard, ChevronDown, ChevronRight, CheckCircle2 } from "lucide-react";
 import ReceiptCapture from "@/components/ReceiptCapture";
+import CardDraftForm, { type CardDraft } from "@/components/CardDraftForm";
 import { useAuth } from "@/contexts/AuthContext";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   createSalesforceRecord,
-  extractBusinessCard,
+  extractBusinessCards,
   findSalesforceMatches,
   emptyCard,
   loadScannedCards,
@@ -19,7 +17,6 @@ import {
   uploadCardImage,
   type BusinessCardData,
   type RecordType,
-  type SalesforceMatch,
   type ScannedCard,
 } from "@/services/businessCardService";
 
@@ -31,118 +28,121 @@ const fileToBase64 = (file: File): Promise<string> =>
     reader.onerror = reject;
   });
 
-const fields: { key: keyof BusinessCardData; label: string; type?: string }[] = [
-  { key: "firstName", label: "First name" },
-  { key: "lastName", label: "Last name" },
-  { key: "title", label: "Title" },
-  { key: "company", label: "Company" },
-  { key: "email", label: "Email", type: "email" },
-  { key: "phone", label: "Phone", type: "tel" },
-  { key: "mobile", label: "Mobile", type: "tel" },
-  { key: "website", label: "Website" },
-  { key: "street", label: "Street" },
-  { key: "city", label: "City" },
-  { key: "state", label: "State" },
-  { key: "postalCode", label: "Postal code" },
-  { key: "country", label: "Country" },
-];
+const cardName = (card: BusinessCardData) =>
+  [card.firstName, card.lastName].filter(Boolean).join(" ") || card.company || "Unnamed card";
 
 const Cards = () => {
   const { user } = useAuth();
-  const [card, setCard] = useState<BusinessCardData>(emptyCard);
-  const [recordType, setRecordType] = useState<RecordType>("lead");
-  const [showForm, setShowForm] = useState(false);
+  const [drafts, setDrafts] = useState<CardDraft[]>([]);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [isSavingAll, setIsSavingAll] = useState(false);
   const [fileBase64, setFileBase64] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | undefined>();
   const [scanned, setScanned] = useState<ScannedCard[]>([]);
-  const [matches, setMatches] = useState<SalesforceMatch[]>([]);
-  const [isMatching, setIsMatching] = useState(false);
-  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
 
   useEffect(() => {
     setScanned(loadScannedCards());
   }, []);
 
-  const setField = (key: keyof BusinessCardData, value: string) =>
-    setCard((prev) => ({ ...prev, [key]: value }));
+  const patchDraft = (id: string, patch: Partial<CardDraft>) =>
+    setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
 
-  const lookupMatches = async (target: BusinessCardData) => {
+  const lookupMatches = async (id: string, target: BusinessCardData) => {
     if (!target.email && !target.phone && !target.mobile) {
-      setMatches([]);
-      setSelectedMatchId(null);
+      patchDraft(id, { matches: [], selectedMatchId: null });
       return;
     }
-    setIsMatching(true);
+    patchDraft(id, { isMatching: true });
     try {
       const found = await findSalesforceMatches(target);
-      setMatches(found);
-      if (found.length > 0) {
-        setSelectedMatchId(found[0].recordId);
-        setRecordType(found[0].recordType);
-      } else {
-        setSelectedMatchId(null);
-      }
+      patchDraft(id, {
+        matches: found,
+        selectedMatchId: found.length > 0 ? found[0].recordId : null,
+        ...(found.length > 0 ? { recordType: found[0].recordType } : {}),
+      });
     } finally {
-      setIsMatching(false);
+      patchDraft(id, { isMatching: false });
     }
   };
 
   const handleFileCaptured = async (captured: File) => {
     setFile(captured);
+    setUploadedImageUrl(undefined);
     setIsScanning(true);
     try {
       const base64 = await fileToBase64(captured);
       setFileBase64(base64);
-      const extracted = await extractBusinessCard(base64, captured.type);
-      setCard(extracted);
-      setShowForm(true);
-      toast.success("Business card scanned");
-      await lookupMatches(extracted);
+      const extracted = await extractBusinessCards(base64, captured.type);
+      const newDrafts: CardDraft[] = extracted.map((card, i) => ({
+        id: `${Date.now()}-${i}`,
+        card,
+        recordType: "lead",
+        matches: [],
+        selectedMatchId: null,
+        isMatching: false,
+        isSaving: false,
+        saved: false,
+      }));
+      setDrafts(newDrafts);
+      setExpandedId(newDrafts.length === 1 ? newDrafts[0].id : null);
+      toast.success(
+        newDrafts.length === 1 ? "Business card scanned" : `${newDrafts.length} business cards found`
+      );
+      await Promise.all(newDrafts.map((d) => lookupMatches(d.id, d.card)));
     } catch (err) {
       console.error("Card scan failed:", err);
       const message = err instanceof Error ? err.message : "Failed to scan card";
       if (message.includes("Rate limit")) toast.error("Please try again in a moment");
       else if (message.includes("credits")) toast.error("AI service unavailable. Please try again later.");
       else toast.error(message);
-      setMatches([]);
-      setSelectedMatchId(null);
-      setCard(emptyCard);
-      setShowForm(true);
+      const fallback: CardDraft = {
+        id: `${Date.now()}`,
+        card: emptyCard,
+        recordType: "lead",
+        matches: [],
+        selectedMatchId: null,
+        isMatching: false,
+        isSaving: false,
+        saved: false,
+      };
+      setDrafts([fallback]);
+      setExpandedId(fallback.id);
     } finally {
       setIsScanning(false);
     }
   };
 
-  const duplicate = card.email
-    ? scanned.find((s) => s.card.email.toLowerCase() === card.email.toLowerCase())
-    : undefined;
+  const ensureImageUrl = async (): Promise<string | undefined> => {
+    if (uploadedImageUrl) return uploadedImageUrl;
+    if (!fileBase64 || !user?.name) return undefined;
+    const url = await uploadCardImage({
+      userName: user.name,
+      fileName: file?.name || `business-card-${Date.now()}.jpg`,
+      mimeType: file?.type || "image/jpeg",
+      fileData: fileBase64,
+    });
+    setUploadedImageUrl(url);
+    return url;
+  };
 
-  const selectedMatch = matches.find((m) => m.recordId === selectedMatchId) ?? null;
+  const saveDraft = async (draft: CardDraft, imageUrl?: string): Promise<boolean> => {
+    const { card, recordType } = draft;
+    const selectedMatch = draft.matches.find((m) => m.recordId === draft.selectedMatchId) ?? null;
 
-  const handleSave = async () => {
     if (!card.lastName.trim() && !card.firstName.trim()) {
-      toast.error("A name is required");
-      return;
+      toast.error(`A name is required for ${cardName(card)}`);
+      return false;
     }
     if (!selectedMatch && recordType === "contact" && !card.company.trim()) {
       toast.error("A company name is required to create a Contact");
-      return;
+      return false;
     }
 
-    setIsSaving(true);
+    patchDraft(draft.id, { isSaving: true });
     try {
-      let cardImageUrl: string | undefined;
-      if (fileBase64 && user?.name) {
-        cardImageUrl = await uploadCardImage({
-          userName: user.name,
-          fileName: file?.name || `business-card-${Date.now()}.jpg`,
-          mimeType: file?.type || "image/jpeg",
-          fileData: fileBase64,
-        });
-      }
-
+      const cardImageUrl = imageUrl ?? (await ensureImageUrl());
       const result = await createSalesforceRecord({
         recordType: selectedMatch ? selectedMatch.recordType : recordType,
         card,
@@ -151,7 +151,7 @@ const Cards = () => {
       });
 
       const entry: ScannedCard = {
-        localId: `${Date.now()}`,
+        localId: `${Date.now()}-${draft.id}`,
         card,
         recordType: selectedMatch ? selectedMatch.recordType : recordType,
         recordId: result.recordId,
@@ -161,9 +161,11 @@ const Cards = () => {
         cardImageUrl,
         createdAt: new Date().toISOString(),
       };
-      const next = [entry, ...scanned];
-      setScanned(next);
-      saveScannedCards(next);
+      setScanned((prev) => {
+        const next = [entry, ...prev];
+        saveScannedCards(next);
+        return next;
+      });
 
       if (result.linkedToExisting) {
         const label = selectedMatch?.recordType === "lead" ? "lead" : "contact";
@@ -173,31 +175,55 @@ const Cards = () => {
       } else {
         toast.success(
           recordType === "lead"
-            ? "Lead created in Salesforce"
+            ? `Lead created for ${cardName(card)}`
             : `Contact created${result.accountName ? ` under ${result.accountName}` : ""}`
         );
       }
 
-      setCard(emptyCard);
-      setShowForm(false);
-      setFileBase64(null);
-      setFile(null);
-      setMatches([]);
-      setSelectedMatchId(null);
+      patchDraft(draft.id, { saved: true, isSaving: false });
+      setExpandedId((cur) => (cur === draft.id ? null : cur));
+      return true;
     } catch (err) {
       console.error("Failed to create record:", err);
       toast.error(err instanceof Error ? err.message : "Failed to create record");
-    } finally {
-      setIsSaving(false);
+      patchDraft(draft.id, { isSaving: false });
+      return false;
     }
   };
+
+  const handleSaveAll = async () => {
+    const remaining = drafts.filter((d) => !d.saved);
+    if (remaining.length === 0) return;
+    setIsSavingAll(true);
+    let ok = 0;
+    try {
+      const imageUrl = await ensureImageUrl();
+      for (const draft of remaining) {
+        const success = await saveDraft(draft, imageUrl);
+        if (success) ok += 1;
+      }
+    } finally {
+      setIsSavingAll(false);
+    }
+    toast.success(`${ok} of ${remaining.length} records created`);
+  };
+
+  const resetCapture = () => {
+    setDrafts([]);
+    setExpandedId(null);
+    setFileBase64(null);
+    setFile(null);
+    setUploadedImageUrl(undefined);
+  };
+
+  const remainingCount = drafts.filter((d) => !d.saved).length;
 
   return (
     <div className="px-4 pt-6 pb-4 max-w-lg mx-auto space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-display font-bold text-foreground">Scan Business Card</h1>
         <p className="text-sm text-muted-foreground">
-          Capture a card to create a lead or contact in Salesforce
+          Capture one or more cards to create leads or contacts in Salesforce
         </p>
       </div>
 
@@ -206,167 +232,94 @@ const Cards = () => {
         isProcessing={isScanning}
         cameraLabel="Capture Card"
         title="Capture Card"
-        processingLabel="Scanning card…"
+        processingLabel="Scanning business card…"
       />
 
-      {showForm && (
-        <div className="space-y-4 animate-fade-in">
-          {isMatching && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Checking Salesforce for an existing match…
-            </div>
-          )}
-
-          {matches.length > 0 && (
-            <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3">
-              <p className="text-sm font-medium text-foreground">
-                {matches.length === 1 ? "Existing record found" : `${matches.length} existing records found`}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Matched on email or phone. Linking fills in blank fields and appends your notes instead of
-                creating a duplicate.
-              </p>
-              <div className="space-y-2">
-                {matches.map((m) => (
-                  <button
-                    key={m.recordId}
-                    type="button"
-                    onClick={() => {
-                      setSelectedMatchId(m.recordId);
-                      setRecordType(m.recordType);
-                    }}
-                    className={`w-full text-left rounded-md border p-2 transition-colors ${
-                      selectedMatchId === m.recordId
-                        ? "border-primary bg-primary/10"
-                        : "border-border bg-card hover:bg-muted"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Link2 className="h-4 w-4 text-primary shrink-0" />
-                      <span className="font-medium text-foreground truncate">{m.name}</span>
-                      <Badge variant={m.recordType === "lead" ? "secondary" : "default"} className="ml-auto">
-                        {m.recordType === "lead" ? "Lead" : "Contact"}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {[m.company, m.email || m.phone].filter(Boolean).join(" · ")} · matched on {m.matchedOn}
-                    </p>
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setSelectedMatchId(null)}
-                  className={`w-full text-left rounded-md border p-2 text-sm transition-colors ${
-                    selectedMatchId === null
-                      ? "border-primary bg-primary/10"
-                      : "border-border bg-card hover:bg-muted"
-                  }`}
-                >
-                  Create a new record instead
-                </button>
-              </div>
-            </div>
-          )}
-
-          {!isMatching && matches.length === 0 && (card.email || card.phone || card.mobile) && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => lookupMatches(card)}
-            >
-              <Search className="h-4 w-4 mr-1" /> Re-check Salesforce for matches
+      {drafts.length > 0 && (
+        <div className="space-y-3 animate-fade-in">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium text-foreground">
+              {drafts.length === 1 ? "1 card found" : `${drafts.length} cards found`}
+            </p>
+            <Button variant="ghost" size="sm" onClick={resetCapture}>
+              Clear
             </Button>
-          )}
-
-          <div className={`space-y-2 ${selectedMatch ? "opacity-50 pointer-events-none" : ""}`}>
-            <Label>Create as</Label>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant={recordType === "lead" ? "default" : "outline"}
-                onClick={() => setRecordType("lead")}
-                className="justify-center"
-              >
-                <UserPlus className="h-4 w-4 mr-1" /> Lead
-              </Button>
-              <Button
-                type="button"
-                variant={recordType === "contact" ? "default" : "outline"}
-                onClick={() => setRecordType("contact")}
-                className="justify-center"
-              >
-                <Building2 className="h-4 w-4 mr-1" /> Contact
-              </Button>
-            </div>
-            {recordType === "contact" && (
-              <p className="text-xs text-muted-foreground">
-                The contact is linked to an existing account with this company name when one is found,
-                otherwise a new account is created.
-              </p>
-            )}
           </div>
 
-          {duplicate && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground">
-              You already saved a card for {duplicate.card.email} as a {duplicate.recordType}. Saving again
-              will create another record.
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            {fields.map(({ key, label, type }) => (
-              <div key={key} className="space-y-1">
-                <Label htmlFor={key} className="text-xs">{label}</Label>
-                <Input
-                  id={key}
-                  type={type || "text"}
-                  value={card[key]}
-                  onChange={(e) => setField(key, e.target.value)}
-                />
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-1">
-            <Label htmlFor="notes" className="text-xs">Notes</Label>
-            <Textarea
-              id="notes"
-              value={card.notes}
-              onChange={(e) => setField("notes", e.target.value)}
-              placeholder="Where you met, follow-up details…"
-              className="min-h-[80px]"
-            />
-          </div>
-
-          <div className="flex gap-2">
-            <Button onClick={handleSave} disabled={isSaving} className="flex-1">
-              {isSaving ? (
+          {drafts.length > 1 && remainingCount > 0 && (
+            <Button onClick={handleSaveAll} disabled={isSavingAll} className="w-full">
+              {isSavingAll ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-1" /> Saving…
+                  <Loader2 className="h-4 w-4 animate-spin mr-1" /> Creating…
                 </>
-              ) : selectedMatch ? (
-                `Link to ${selectedMatch.recordType === "lead" ? "Lead" : "Contact"}`
               ) : (
-                `Create ${recordType === "lead" ? "Lead" : "Contact"}`
+                `Create all remaining (${remainingCount})`
               )}
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowForm(false);
-                setCard(emptyCard);
-                setFileBase64(null);
-                setFile(null);
-                setMatches([]);
-                setSelectedMatchId(null);
-              }}
-              disabled={isSaving}
-            >
-              Cancel
-            </Button>
-          </div>
+          )}
+
+          {drafts.map((draft) => {
+            const isOpen = expandedId === draft.id;
+            const duplicate = draft.card.email
+              ? scanned.find(
+                  (s) => s.card.email.toLowerCase() === draft.card.email.toLowerCase()
+                )
+              : undefined;
+            return (
+              <Card key={draft.id} className="p-3 space-y-3">
+                <button
+                  type="button"
+                  className="w-full flex items-center gap-2 text-left"
+                  onClick={() => setExpandedId(isOpen ? null : draft.id)}
+                >
+                  {draft.saved ? (
+                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+                  ) : isOpen ? (
+                    <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-foreground truncate">{cardName(draft.card)}</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {[draft.card.title, draft.card.company].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                  {draft.saved ? (
+                    <Badge variant="secondary">Saved</Badge>
+                  ) : draft.isMatching ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  ) : draft.matches.length > 0 ? (
+                    <Badge>Match</Badge>
+                  ) : null}
+                </button>
+
+                {isOpen && !draft.saved && (
+                  <CardDraftForm
+                    draft={draft}
+                    duplicateEmail={duplicate?.card.email}
+                    onChangeField={(key, value) =>
+                      patchDraft(draft.id, { card: { ...draft.card, [key]: value } })
+                    }
+                    onChangeRecordType={(type: RecordType) => patchDraft(draft.id, { recordType: type })}
+                    onSelectMatch={(id) => {
+                      const m = draft.matches.find((x) => x.recordId === id);
+                      patchDraft(draft.id, {
+                        selectedMatchId: id,
+                        ...(m ? { recordType: m.recordType } : {}),
+                      });
+                    }}
+                    onRecheck={() => lookupMatches(draft.id, draft.card)}
+                    onSave={() => saveDraft(draft)}
+                    onRemove={() => {
+                      setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
+                      setExpandedId(null);
+                    }}
+                  />
+                )}
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -379,9 +332,7 @@ const Cards = () => {
                 <IdCard className="h-5 w-5 text-primary" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-foreground truncate">
-                  {[s.card.firstName, s.card.lastName].filter(Boolean).join(" ") || "Unnamed"}
-                </p>
+                <p className="font-medium text-foreground truncate">{cardName(s.card)}</p>
                 <p className="text-sm text-muted-foreground truncate">
                   {[s.card.title, s.card.company].filter(Boolean).join(" · ")}
                 </p>
