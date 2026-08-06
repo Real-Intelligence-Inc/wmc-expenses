@@ -92,7 +92,7 @@ const ReceiptCapture = ({
             <div className="absolute inset-0 bg-background/80 flex items-center justify-center">
               <div className="flex flex-col items-center gap-2 text-primary">
                 <Loader2 className="h-8 w-8 animate-spin" />
-                <span className="text-sm font-medium">Scanning receipt…</span>
+                <span className="text-sm font-medium">{processingLabel}</span>
               </div>
             </div>
           )}
