@@ -120,7 +120,7 @@ const ReceiptCapture = ({
               <Camera className="h-8 w-8 text-primary" />
             </div>
             <div>
-              <p className="font-display font-semibold text-foreground">Capture Receipt</p>
+              <p className="font-display font-semibold text-foreground">{title}</p>
               <p className="text-sm text-muted-foreground mt-1">
                 Take a photo or upload an image/PDF
               </p>
