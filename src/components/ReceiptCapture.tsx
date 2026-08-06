@@ -8,6 +8,8 @@ interface ReceiptCaptureProps {
   onImageCaptured: (file: File, preview: string) => void;
   isProcessing?: boolean;
   cameraLabel?: string;
+  title?: string;
+  processingLabel?: string;
 }
 
 type FileType = "image" | "pdf";
