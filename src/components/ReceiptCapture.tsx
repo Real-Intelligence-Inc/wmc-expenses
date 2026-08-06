@@ -8,6 +8,8 @@ interface ReceiptCaptureProps {
   onImageCaptured: (file: File, preview: string) => void;
   isProcessing?: boolean;
   cameraLabel?: string;
+  title?: string;
+  processingLabel?: string;
 }
 
 type FileType = "image" | "pdf";
@@ -18,7 +20,13 @@ const formatFileSize = (bytes: number): string => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-const ReceiptCapture = ({ onImageCaptured, isProcessing, cameraLabel = "Camera" }: ReceiptCaptureProps) => {
+const ReceiptCapture = ({ 
+  onImageCaptured, 
+  isProcessing, 
+  cameraLabel = "Camera",
+  title = "Capture Receipt",
+  processingLabel = "Scanning receipt…"
+}: ReceiptCaptureProps) => {
   const [preview, setPreview] = useState<string | null>(null);
   const [fileType, setFileType] = useState<FileType>("image");
   const [fileName, setFileName] = useState<string>("");
@@ -84,7 +92,7 @@ const ReceiptCapture = ({ onImageCaptured, isProcessing, cameraLabel = "Camera" 
             <div className="absolute inset-0 bg-background/80 flex items-center justify-center">
               <div className="flex flex-col items-center gap-2 text-primary">
                 <Loader2 className="h-8 w-8 animate-spin" />
-                <span className="text-sm font-medium">Scanning receipt…</span>
+                <span className="text-sm font-medium">{processingLabel}</span>
               </div>
             </div>
           )}
@@ -112,7 +120,7 @@ const ReceiptCapture = ({ onImageCaptured, isProcessing, cameraLabel = "Camera" 
               <Camera className="h-8 w-8 text-primary" />
             </div>
             <div>
-              <p className="font-display font-semibold text-foreground">Capture Receipt</p>
+              <p className="font-display font-semibold text-foreground">{title}</p>
               <p className="text-sm text-muted-foreground mt-1">
                 Take a photo or upload an image/PDF
               </p>
