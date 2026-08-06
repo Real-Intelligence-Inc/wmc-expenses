@@ -201,7 +201,11 @@ const Cards = () => {
         </p>
       </div>
 
-      <ReceiptCapture onImageCaptured={handleFileCaptured} isProcessing={isScanning} />
+      <ReceiptCapture
+        onImageCaptured={handleFileCaptured}
+        isProcessing={isScanning}
+        cameraLabel="Capture Card"
+      />
 
       {showForm && (
         <div className="space-y-4 animate-fade-in">

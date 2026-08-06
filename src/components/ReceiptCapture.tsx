@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 interface ReceiptCaptureProps {
   onImageCaptured: (file: File, preview: string) => void;
   isProcessing?: boolean;
+  cameraLabel?: string;
 }
 
 type FileType = "image" | "pdf";
@@ -17,7 +18,7 @@ const formatFileSize = (bytes: number): string => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-const ReceiptCapture = ({ onImageCaptured, isProcessing }: ReceiptCaptureProps) => {
+const ReceiptCapture = ({ onImageCaptured, isProcessing, cameraLabel = "Camera" }: ReceiptCaptureProps) => {
   const [preview, setPreview] = useState<string | null>(null);
   const [fileType, setFileType] = useState<FileType>("image");
   const [fileName, setFileName] = useState<string>("");
@@ -123,7 +124,7 @@ const ReceiptCapture = ({ onImageCaptured, isProcessing }: ReceiptCaptureProps) 
                 size="lg"
               >
                 <Camera className="h-4 w-4 mr-2" />
-                Camera
+                {cameraLabel}
               </Button>
               <Button
                 onClick={() => fileInputRef.current?.click()}
