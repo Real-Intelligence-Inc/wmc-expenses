@@ -58,16 +58,23 @@ export const emptyCard: BusinessCardData = {
   notes: "",
 };
 
-export async function extractBusinessCard(
+export async function extractBusinessCards(
   fileData: string,
   mimeType: string
-): Promise<BusinessCardData> {
+): Promise<BusinessCardData[]> {
   const { data, error } = await supabase.functions.invoke("process-business-card", {
     body: { fileData, mimeType },
   });
   if (error) throw new Error(error.message || "Failed to read business card");
   if (data?.error) throw new Error(data.error);
-  return { ...emptyCard, ...data };
+  const raw = Array.isArray(data?.cards) ? data.cards : data ? [data] : [];
+  const cards = raw
+    .map((c: Partial<BusinessCardData>) => ({ ...emptyCard, ...c }))
+    .filter((c: BusinessCardData) =>
+      Object.values(c).some((v) => typeof v === "string" && v.trim() !== "")
+    );
+  if (cards.length === 0) throw new Error("Could not read the business card");
+  return cards;
 }
 
 export async function uploadCardImage(params: {

@@ -10,11 +10,17 @@ const tools = [
   {
     type: "function",
     function: {
-      name: "extract_business_card",
-      description: "Extract contact details from a business card image or PDF",
+      name: "extract_business_cards",
+      description: "Extract contact details from every business card visible in an image or PDF",
       parameters: {
         type: "object",
         properties: {
+          cards: {
+            type: "array",
+            description: "One entry per distinct business card visible",
+            items: {
+              type: "object",
+              properties: {
           firstName: { type: "string", description: "Given name" },
           lastName: { type: "string", description: "Family name" },
           title: { type: "string", description: "Job title" },
@@ -29,11 +35,15 @@ const tools = [
           postalCode: { type: "string", description: "Postal / zip code" },
           country: { type: "string", description: "Country" },
           notes: { type: "string", description: "Any other printed text worth keeping (tagline, services, social handles)" },
-        },
-        required: [
+              },
+              required: [
           "firstName", "lastName", "title", "company", "email", "phone",
           "mobile", "website", "street", "city", "state", "postalCode", "country", "notes",
-        ],
+              ],
+            },
+          },
+        },
+        required: ["cards"],
       },
     },
   },
@@ -67,7 +77,7 @@ serve(async (req) => {
     const content = [
       {
         type: "text",
-        text: "Read this business card and extract the person's contact details. Split the full name into first and last name. Return empty strings for anything not printed on the card. Use the extract_business_card function.",
+        text: "This image may contain one or several business cards. Extract the contact details of EVERY distinct business card you can read, returning one entry per card in the cards array. Split each full name into first and last name. Skip blank or unreadable cards, and never merge details from two different cards into one entry. Return empty strings for anything not printed on a card. Use the extract_business_cards function.",
       },
       { type: "image_url", image_url: { url: `data:${mediaType};base64,${base64Data}` } },
     ];
@@ -82,7 +92,7 @@ serve(async (req) => {
         model: "google/gemini-3-flash-preview",
         messages: [{ role: "user", content }],
         tools,
-        tool_choice: { type: "function", function: { name: "extract_business_card" } },
+        tool_choice: { type: "function", function: { name: "extract_business_cards" } },
       }),
     });
 
@@ -109,17 +119,25 @@ serve(async (req) => {
 
     const aiResponse = await response.json();
     const toolCall = aiResponse.choices?.[0]?.message?.tool_calls?.[0];
-    if (!toolCall || toolCall.function.name !== "extract_business_card") {
+    if (!toolCall) {
       return new Response(JSON.stringify({ error: "Could not read the business card" }), {
         status: 422,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const extracted = JSON.parse(toolCall.function.arguments);
-    console.log("Extracted business card:", extracted);
+    const parsed = JSON.parse(toolCall.function.arguments);
+    const cards = Array.isArray(parsed?.cards) ? parsed.cards : parsed ? [parsed] : [];
+    console.log("Extracted business cards:", cards.length);
 
-    return new Response(JSON.stringify(extracted), {
+    if (cards.length === 0) {
+      return new Response(JSON.stringify({ error: "Could not read the business card" }), {
+        status: 422,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    return new Response(JSON.stringify({ cards }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
