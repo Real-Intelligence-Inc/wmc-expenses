@@ -205,6 +205,8 @@ const Cards = () => {
         onImageCaptured={handleFileCaptured}
         isProcessing={isScanning}
         cameraLabel="Capture Card"
+        title="Capture Card"
+        processingLabel="Scanning card…"
       />
 
       {showForm && (
